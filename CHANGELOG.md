@@ -5,7 +5,7 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 server handshake. The kit bridge plugin has its own `PROTOCOL` number
 (`src/bridge/mod.rs`, `plugin/code.js`).
 
-## Unreleased
+## 2.0.0 — 2026-11-30
 
 kit 2.0 is one small program written in Rust, with the same 14 tools and the
 same answers: every tool call recorded from 1.2.1 replays byte for byte.
