@@ -1,9 +1,34 @@
 # Changelog
 
 Versions follow [Semantic Versioning](https://semver.org/). The version lives in
-`package.json` and `src/version.ts` (a test keeps them equal) and is reported to
-MCP clients in the server handshake. The kit bridge plugin has its own
-`PROTOCOL` number (`src/bridge/bridge.ts`, `plugin/code.js`).
+`Cargo.toml` and is reported by `kit --version` and to MCP clients in the
+server handshake. The kit bridge plugin has its own `PROTOCOL` number
+(`src/bridge/mod.rs`, `plugin/code.js`).
+
+## Unreleased
+
+kit 2.0 is one small program written in Rust, with the same 14 tools and the
+same answers: every tool call recorded from 1.2.1 replays byte for byte.
+
+- **No Node.js any more.** Install kit with the install script, the Claude
+  Desktop bundle, a release file or `cargo install kit-mcp`; your client runs
+  `kit` instead of `npx -y @redfoxxo/kit@1`. `@redfoxxo/kit` on npm stays at
+  1.x.
+- **Much less memory.** About 5 MB when idle instead of about 95 MB plus
+  `npm exec`. A file of 47,000 layers (34 MB of JSON) takes about 120 MB
+  instead of about 310 MB: kit keeps only the parts of a file it reads.
+- **`kit plugin` writes the plugin from the program itself**, to the same
+  `~/.kit/plugin`. The plugin works as before (only two source comments
+  changed), with the same protocol and key: no need to import it again or
+  rerun `kit plugin` when switching from 1.2.1.
+- **Unknown argument names are refused** instead of ignored, so a misspelled
+  one is reported instead of silently dropped.
+- **kit exits when the client closes the connection**; 1.x kept running
+  with its bridge open.
+- A missing image file is reported with the system's message
+  ("No such file or directory") instead of Node's `ENOENT` text.
+- The sign-in (`~/.kit/auth.json`), bridge key and cache are the same files
+  as before, so 1.x and 2.0 can run side by side.
 
 ## 1.2.1 — 2026-11-19
 

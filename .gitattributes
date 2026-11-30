@@ -1,0 +1,3 @@
+# LF everywhere, also on Windows checkouts: the golden files are compared byte for
+# byte, and kit embeds the plugin files as committed.
+* text=auto eol=lf

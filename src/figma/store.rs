@@ -1,0 +1,554 @@
+//! File snapshots: downloaded once per version, kept in memory and on disk.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use indexmap::IndexMap;
+
+use crate::figma::Clock;
+use crate::figma::http::{Http, Res, fail, get_json, parse};
+use crate::figma::types::{ComponentMeta, FileResponse, MetaResponse, Node, StyleMeta};
+use crate::format::js;
+
+/// A file snapshot with a parent index, so any node's page, section and screen are
+/// found without a request. Nodes live in one list, in the order the TypeScript
+/// build's map held them (answers list them in that order).
+pub struct FigmaFile {
+    pub key: String,
+    pub name: String,
+    pub version: String,
+    pub last_modified: String,
+    /// True when edits made through the plugin are not in this REST snapshot yet.
+    pub stale: bool,
+    pub styles: IndexMap<String, StyleMeta>,
+    pub components: IndexMap<String, ComponentMeta>,
+    pub component_sets: IndexMap<String, ComponentMeta>,
+    nodes: Vec<Node>,
+    kids: Vec<Vec<usize>>,
+    parents: Vec<Option<usize>>,
+    index: HashMap<String, usize>,
+}
+
+pub const DOCUMENT: usize = 0;
+
+impl FigmaFile {
+    pub fn new(key: &str, raw: FileResponse, stale: bool) -> Self {
+        let mut file = FigmaFile {
+            key: key.to_string(),
+            name: raw.name,
+            version: raw.version,
+            last_modified: raw.last_modified,
+            stale,
+            styles: raw.styles.unwrap_or_default(),
+            components: raw.components.unwrap_or_default(),
+            component_sets: raw.component_sets.unwrap_or_default(),
+            nodes: Vec::new(),
+            kids: Vec::new(),
+            parents: Vec::new(),
+            index: HashMap::new(),
+        };
+        // (node, parent slot, position among the parent's children)
+        let mut stack: Vec<(Node, Option<usize>, usize)> = vec![(raw.document, None, 0)];
+        while let Some((mut node, parent, position)) = stack.pop() {
+            let at = file.nodes.len();
+            let children = node.children.take().unwrap_or_default();
+            file.kids.push(vec![usize::MAX; children.len()]);
+            file.parents.push(parent);
+            if let Some(p) = parent {
+                file.kids[p][position] = at;
+            }
+            file.index.insert(node.id.clone(), at);
+            file.nodes.push(node);
+            stack.extend(
+                children
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, c)| (c, Some(at), i)),
+            );
+        }
+        file
+    }
+
+    /// The node with this id.
+    pub fn find(&self, id: &str) -> Option<usize> {
+        self.index.get(id).copied()
+    }
+
+    pub fn node(&self, at: usize) -> &Node {
+        &self.nodes[at]
+    }
+
+    pub fn children(&self, at: usize) -> &[usize] {
+        &self.kids[at]
+    }
+
+    pub fn parent(&self, at: usize) -> Option<usize> {
+        self.parents[at]
+    }
+
+    pub fn pages(&self) -> &[usize] {
+        self.children(DOCUMENT)
+    }
+
+    /// Every node, in the snapshot's order.
+    pub fn all(&self) -> impl Iterator<Item = usize> + '_ {
+        0..self.nodes.len()
+    }
+
+    /// The screen a node belongs to: its outermost ancestor (or itself) that sits
+    /// directly on a page or in a section and is not a section itself.
+    pub fn frame_of(&self, at: usize) -> Option<usize> {
+        let mut current = at;
+        loop {
+            let parent = self.parent(current)?;
+            let kind = self.node(parent).kind.as_str();
+            if (kind == "CANVAS" || kind == "SECTION") && self.node(current).kind != "SECTION" {
+                return Some(current);
+            }
+            current = parent;
+        }
+    }
+
+    /// `Page › Section` path above a node, without the node itself.
+    pub fn location(&self, at: usize) -> String {
+        let mut names = Vec::new();
+        let mut parent = self.parent(at);
+        while let Some(p) = parent {
+            let node = self.node(p);
+            if node.kind == "DOCUMENT" {
+                break;
+            }
+            if node.kind == "CANVAS" || node.kind == "SECTION" {
+                names.push(js::trim(&node.name));
+            }
+            parent = self.parent(p);
+        }
+        names.reverse();
+        names.join(" › ")
+    }
+}
+
+/// Same version for this long: no request at all.
+const RECHECK_MS: f64 = 60_000.0;
+
+struct State {
+    memory: HashMap<String, (Arc<FigmaFile>, f64)>,
+    /// Snapshot version as it was before a plugin edit, per file, until REST reports a newer one.
+    edited: HashMap<String, String>,
+}
+
+/// Loads files once per version. The cheap `meta` call tells the version; the full
+/// file is fetched only when it changed and is kept on disk, so a new session or
+/// another tool call does not download it again.
+pub struct FileStore {
+    http: Arc<dyn Http>,
+    cache_dir: PathBuf,
+    now: Clock,
+    state: Mutex<State>,
+}
+
+impl FileStore {
+    pub fn new(http: Arc<dyn Http>, cache_dir: PathBuf, now: Clock) -> Self {
+        FileStore {
+            http,
+            cache_dir,
+            now,
+            state: Mutex::new(State {
+                memory: HashMap::new(),
+                edited: HashMap::new(),
+            }),
+        }
+    }
+
+    pub async fn get(&self, key: &str) -> Res<Arc<FigmaFile>> {
+        let cached = self.state.lock().unwrap().memory.get(key).cloned();
+        if let Some((file, checked)) = &cached {
+            if (self.now)() - checked < RECHECK_MS {
+                return Ok(file.clone());
+            }
+        }
+
+        let meta = get_json::<MetaResponse>(&*self.http, &format!("/v1/files/{key}/meta")).await;
+        // `version` only moves at Figma's save checkpoints; `last_touched_at` moves on every edit. Together they name a snapshot.
+        let version = meta.as_ref().ok().and_then(|m| {
+            let parts: Vec<&str> = [m.file.version.as_deref(), m.file.last_touched_at.as_deref()]
+                .into_iter()
+                .flatten()
+                .filter(|s| !s.is_empty())
+                .collect();
+            (!parts.is_empty()).then(|| parts.join("@"))
+        });
+        // REST shows plugin edits only after a few seconds; until then it still reports the version from before the edit.
+        let behind = {
+            let mut state = self.state.lock().unwrap();
+            let behind = version.is_some() && state.edited.get(key) == version.as_ref();
+            if !behind {
+                state.edited.remove(key);
+            }
+            behind
+        };
+
+        if let Some((file, _)) = cached {
+            let unchanged = match &version {
+                None => meta.is_err(),
+                Some(v) => *v == file.version,
+            };
+            if unchanged {
+                // Unchanged, or the version cannot be checked right now: keep what we have.
+                let mut state = self.state.lock().unwrap();
+                if let Some(entry) = state.memory.get_mut(key) {
+                    if Arc::ptr_eq(&entry.0, &file) {
+                        entry.1 = (self.now)();
+                    }
+                }
+                return Ok(file);
+            }
+        }
+
+        if let Some(v) = &version {
+            if let Some(file) = self.read_disk(key, v.clone(), behind).await {
+                return Ok(self.settle(key, file));
+            }
+        }
+
+        let body = self.http.get(&format!("/v1/files/{key}")).await?;
+        let (key_owned, version_owned, dir) = (key.to_string(), version.clone(), self.dir(key));
+        let file = tokio::task::spawn_blocking(move || -> Res<FigmaFile> {
+            let mut raw: FileResponse = parse(&body)?;
+            // Key the snapshot by the version meta reported, so the next check matches it.
+            if let Some(v) = version_owned {
+                raw.version = v;
+            }
+            write_disk(&dir, &raw.version, &body);
+            Ok(FigmaFile::new(&key_owned, raw, behind))
+        })
+        .await
+        .map_err(|e| fail(0, e.to_string()))??;
+        Ok(self.settle(key, file))
+    }
+
+    /// Call after an edit made through the plugin: the next read checks the version
+    /// again and flags a snapshot that is still from before the edit.
+    pub fn forget(&self, key: &str) {
+        let mut state = self.state.lock().unwrap();
+        if let Some((file, _)) = state.memory.remove(key) {
+            state
+                .edited
+                .entry(key.to_string())
+                .or_insert_with(|| file.version.clone());
+        }
+    }
+
+    /// Folder for this file's cached data (renders live here too).
+    pub fn dir(&self, key: &str) -> PathBuf {
+        self.cache_dir.join(key)
+    }
+
+    /// Keeps a current snapshot in memory; a stale one is answered once and not kept.
+    fn settle(&self, key: &str, file: FigmaFile) -> Arc<FigmaFile> {
+        let file = Arc::new(file);
+        let mut state = self.state.lock().unwrap();
+        if file.stale {
+            state.memory.remove(key);
+        } else {
+            state
+                .memory
+                .insert(key.to_string(), (file.clone(), (self.now)()));
+        }
+        file
+    }
+
+    async fn read_disk(&self, key: &str, version: String, stale: bool) -> Option<FigmaFile> {
+        let path = snapshot_path(&self.dir(key), &version);
+        let key = key.to_string();
+        tokio::task::spawn_blocking(move || {
+            let body = std::fs::read(path).ok()?;
+            let mut raw: FileResponse = serde_json::from_slice(&body).ok()?;
+            raw.version = version;
+            Some(FigmaFile::new(&key, raw, stale))
+        })
+        .await
+        .ok()
+        .flatten()
+    }
+}
+
+fn snapshot_path(dir: &Path, version: &str) -> PathBuf {
+    dir.join(format!("{}.json", safe_name(version)))
+}
+
+/// Characters a file name may hold everywhere; anything else becomes `_`.
+pub fn safe_name(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
+/// A folder only the user can open (`mode 700` on Unix), with its parents.
+pub fn private_dir(dir: &Path) -> std::io::Result<()> {
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(dir)
+}
+
+/// Writes the snapshot as downloaded and drops older versions of the same file.
+/// Cache failures never fail a call: a read-only or full disk only costs a re-download.
+fn write_disk(dir: &Path, version: &str, body: &[u8]) {
+    let write = || -> std::io::Result<()> {
+        // Snapshots are the user's designs: no other account on the machine may read them.
+        private_dir(dir)?;
+        let path = snapshot_path(dir, version);
+        for entry in std::fs::read_dir(dir)? {
+            let entry = entry?.path();
+            if entry.extension().is_some_and(|e| e == "json") && entry != path {
+                let _ = std::fs::remove_file(&entry);
+            }
+        }
+        let _ = std::fs::remove_dir_all(dir.join("renders"));
+        std::fs::write(path, body)
+    };
+    let _ = write();
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::figma::http::{BoxFuture, Download};
+
+    const KEY: &str = "Uf0Jb2M1xIqob6m37jDSrH";
+
+    fn meta() -> String {
+        format!("/v1/files/{KEY}/meta")
+    }
+
+    fn file_path() -> String {
+        format!("/v1/files/{KEY}")
+    }
+
+    fn sample(version: &str) -> Value {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden/sample-file.json");
+        let mut file: Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        file["version"] = json!(version);
+        file
+    }
+
+    /// Answers from `routes` by path (`Err` is a 500), anything else a 404; records every call.
+    #[derive(Default)]
+    struct Routes {
+        routes: Mutex<HashMap<String, Result<Value, String>>>,
+        calls: Mutex<Vec<String>>,
+    }
+
+    impl Routes {
+        fn set(&self, path: String, answer: Result<Value, String>) {
+            self.routes.lock().unwrap().insert(path, answer);
+        }
+
+        fn count(&self, path: &str) -> usize {
+            self.calls
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|c| *c == path)
+                .count()
+        }
+    }
+
+    impl Http for Routes {
+        fn get<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Res<Vec<u8>>> {
+            Box::pin(async move {
+                self.calls.lock().unwrap().push(path.to_string());
+                match self.routes.lock().unwrap().get(path) {
+                    Some(Ok(v)) => Ok(v.to_string().into_bytes()),
+                    Some(Err(m)) => Err(fail(500, m.clone())),
+                    None => Err(fail(404, "Not found")),
+                }
+            })
+        }
+
+        fn post<'a>(
+            &'a self,
+            _path: &'a str,
+            _body: &'a serde_json::Value,
+        ) -> BoxFuture<'a, Res<Vec<u8>>> {
+            unreachable!("the store only reads")
+        }
+
+        fn bytes<'a>(&'a self, _url: &'a str, _max: usize) -> BoxFuture<'a, Res<Download>> {
+            unreachable!("the store only reads")
+        }
+    }
+
+    struct Setup {
+        http: Arc<Routes>,
+        dir: PathBuf,
+        now: Arc<AtomicU64>,
+    }
+
+    impl Setup {
+        fn new(name: &str) -> Setup {
+            let dir = std::env::temp_dir().join(format!("kit-store-{}-{name}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            let http = Arc::new(Routes::default());
+            http.set(
+                meta(),
+                Ok(json!({ "file": { "name": "Sample App", "version": "v1" } })),
+            );
+            http.set(file_path(), Ok(sample("v1")));
+            Setup {
+                http,
+                dir,
+                now: Arc::new(AtomicU64::new(0)),
+            }
+        }
+
+        fn store(&self) -> FileStore {
+            let now = self.now.clone();
+            FileStore::new(
+                self.http.clone(),
+                self.dir.join("cache"),
+                Arc::new(move || now.load(Ordering::SeqCst) as f64),
+            )
+        }
+
+        fn at(&self, ms: u64) {
+            self.now.store(ms, Ordering::SeqCst);
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn keeps_cached_designs_in_folders_only_the_user_can_open() {
+        use std::os::unix::fs::PermissionsExt;
+        let s = Setup::new("modes");
+        let files = s.store();
+        files.get(KEY).await.unwrap();
+        for dir in [s.dir.join("cache"), files.dir(KEY)] {
+            assert_eq!(
+                std::fs::metadata(&dir).unwrap().permissions().mode() & 0o077,
+                0,
+                "{}",
+                dir.display()
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn downloads_a_file_once_per_version() {
+        let s = Setup::new("once");
+        let files = s.store();
+        files.get(KEY).await.unwrap();
+        s.at(61_000);
+        files.get(KEY).await.unwrap();
+        assert_eq!(s.http.count(&file_path()), 1);
+
+        s.http.set(
+            meta(),
+            Ok(json!({ "file": { "name": "x", "version": "v2" } })),
+        );
+        s.http.set(file_path(), Ok(sample("v2")));
+        s.at(122_000);
+        assert_eq!(files.get(KEY).await.unwrap().version, "v2");
+        assert_eq!(s.http.count(&file_path()), 2);
+    }
+
+    #[tokio::test]
+    async fn downloads_again_after_an_edit_that_keeps_the_version() {
+        let s = Setup::new("touched");
+        s.http.set(meta(), Ok(json!({ "file": { "name": "x", "version": "v1", "last_touched_at": "2026-11-05T10:00:00Z" } })));
+        let files = s.store();
+        files.get(KEY).await.unwrap();
+        s.http.set(meta(), Ok(json!({ "file": { "name": "x", "version": "v1", "last_touched_at": "2026-11-05T10:05:00Z" } })));
+        s.at(61_000);
+        files.get(KEY).await.unwrap();
+        assert_eq!(s.http.count(&file_path()), 2);
+    }
+
+    #[tokio::test]
+    async fn makes_no_request_while_the_last_check_is_recent() {
+        let s = Setup::new("recent");
+        let files = s.store();
+        files.get(KEY).await.unwrap();
+        let before = s.http.calls.lock().unwrap().len();
+        s.at(59_000);
+        files.get(KEY).await.unwrap();
+        assert_eq!(s.http.calls.lock().unwrap().len(), before);
+    }
+
+    #[tokio::test]
+    async fn reuses_the_disk_snapshot_in_a_new_session() {
+        let s = Setup::new("disk");
+        s.store().get(KEY).await.unwrap();
+        s.http.calls.lock().unwrap().clear();
+        let again = s.store().get(KEY).await.unwrap();
+        assert_eq!(again.version, "v1");
+        assert_eq!(*s.http.calls.lock().unwrap(), [meta()]);
+    }
+
+    #[tokio::test]
+    async fn keeps_the_loaded_file_when_the_version_check_fails() {
+        let s = Setup::new("metafail");
+        let files = s.store();
+        files.get(KEY).await.unwrap();
+        s.http.set(meta(), Err("boom".into()));
+        s.at(61_000);
+        assert!(files.get(KEY).await.is_ok());
+        assert_eq!(s.http.count(&file_path()), 1);
+    }
+
+    #[tokio::test]
+    async fn reports_a_failed_download() {
+        let s = Setup::new("denied");
+        s.http.set(file_path(), Err("denied".into()));
+        let failed = s.store().get(KEY).await.err().unwrap();
+        assert_eq!((failed.status, failed.message.as_str()), (500, "denied"));
+    }
+
+    #[tokio::test]
+    async fn finds_the_screen_and_location_of_a_nested_node() {
+        let s = Setup::new("frame");
+        let f = s.store().get(KEY).await.unwrap();
+        let at = f.find("2:8").unwrap();
+        assert_eq!(f.frame_of(at).map(|s| f.node(s).id.as_str()), Some("2:1"));
+        assert_eq!(f.location(at), "WebApp › Review 2");
+        assert_eq!(f.frame_of(f.find("1:1").unwrap()), None);
+    }
+
+    #[test]
+    fn reads_a_file_with_fields_of_unexpected_types() {
+        let raw = json!({
+            "name": "Odd", "version": 7, "lastModified": null,
+            "document": { "id": "0:0", "type": "DOCUMENT", "children": [
+                { "id": "0:1", "name": "Page", "type": "CANVAS", "children": [
+                    { "id": "1:1", "name": 42, "type": "FRAME", "cornerRadius": "8", "opacity": "half", "visible": "yes", "styles": { "fill": 5 } }
+                ] }
+            ] }
+        });
+        let f = FigmaFile::new(KEY, serde_json::from_value(raw).unwrap(), false);
+        let node = f.node(f.find("1:1").unwrap());
+        assert_eq!(
+            (
+                node.name.as_str(),
+                node.corner_radius,
+                node.opacity,
+                node.visible
+            ),
+            ("", None, None, None)
+        );
+        assert_eq!(f.version, "");
+    }
+}

@@ -5,7 +5,7 @@
     <div id="status" style="margin-top: 6px">Looking for kit…</div>
     <div style="margin-top: 6px; color: var(--figma-color-text-secondary, #777)">Keep this window open while the AI works on the file.</div>
     <script>
-      // Keep in sync with PORTS in src/bridge/bridge.ts and the manifest.
+      // Keep in sync with PORTS in src/bridge/mod.rs and the manifest.
       const PORTS = [7380, 7381, 7382, 7383, 7384, 7385, 7386, 7387, 7388, 7389]
       // `kit plugin` writes the key from ~/.kit/bridge.key here; kit refuses connections without it.
       const KEY = 'KIT_BRIDGE_KEY'

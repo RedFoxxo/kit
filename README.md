@@ -1,39 +1,152 @@
-# kit
+# kit 🦊
 
-A token-lean [MCP](https://modelcontextprotocol.io) server for Figma. It reads
-designs as compact text, so an AI assistant can understand a file without
-filling its context with screenshots and raw JSON, and it edits designs
-through a small Figma plugin. Pictures are available, but only on demand and
-size-capped.
+[![CI](https://github.com/RedFoxxo/kit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/RedFoxxo/kit/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/RedFoxxo/kit)](https://github.com/RedFoxxo/kit/releases/latest)
+[![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.RedFoxxo%2Fkit-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.RedFoxxo/kit)
+[![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](#-install)
+[![License: MIT](https://img.shields.io/github/license/RedFoxxo/kit)](LICENSE)
 
-On a real 33-screen file, reading the outline, the text of every screen, all
-comments, one layer tree, the styles and one small render cost about 40K
-characters (~12K tokens) in total. The tool definitions add about 9.5K
-characters (~2.4K tokens) to every request. Releases are listed in
-[CHANGELOG.md](CHANGELOG.md).
+A token-lean [MCP](https://modelcontextprotocol.io) server for Figma. Your AI
+assistant reads designs as compact text instead of screenshots and raw JSON,
+and edits them through a small Figma plugin. Pictures are available, but only
+on demand and size-capped.
 
-## Requirements
+Releases are listed in [CHANGELOG.md](CHANGELOG.md).
 
-- Node.js 22.12 or newer (`npx` comes with it)
-- A Figma account, and either a Figma OAuth app for browser sign-in or a
-  personal access token (see below)
-- For edits: the Figma desktop app. The browser version cannot run the
-  development plugin edits go through
+## ✨ Why kit
 
-Nothing to download or build: your MCP client starts kit with `npx`, which
-fetches [`@redfoxxo/kit`](https://www.npmjs.com/package/@redfoxxo/kit) from
-npm on first use. `@1` keeps you on 1.x releases.
+- 🤏 **Small in the context.** On a real 33-screen file, the outline, the text
+  of every screen, all comments, one layer tree, the styles and one small
+  render come to about 40K characters (~12K tokens) in total. The tool list
+  adds about 11K characters (~2,800 tokens) to every request.
+- 📝 **Text first.** Screens as their text in reading order, layers as one
+  line each, long answers paged instead of cut. `read_render` is the only
+  tool that returns a picture, and it says what it costs.
+- ✏️ **Edits too.** Change texts, styles, images and layout, create frames,
+  components and variant sets, delete nodes: each call is one undo step in
+  Figma.
+- 🪶 **One small program.** No Node.js or other runtime; about 5 MB of memory
+  when idle. Files are downloaded once per version and kept on disk.
+- 🔐 **Simple permissions.** Every tool name starts with its tier (`read_`,
+  `write_`, `delete_`, `exec_`, `auth_`), so one rule per tier covers them all.
 
-## Setup
+## 🚀 Quick start
+
+1. 🔑 **Get access to Figma:** create a personal access token (Figma →
+   Settings → Security → Personal access tokens, scopes `file_content:read`,
+   `file_metadata:read`, `file_comments:read`) and export it in your shell
+   profile: `export FIGMA_TOKEN=...`. For a team, a
+   [browser sign-in](#browser-sign-in-oauth-app) is nicer.
+2. 📦 **Install kit:** Linux and macOS
+   `curl -fsSL https://raw.githubusercontent.com/RedFoxxo/kit/main/install.sh | sh`,
+   Windows (PowerShell)
+   `irm https://raw.githubusercontent.com/RedFoxxo/kit/main/install.ps1 | iex`.
+3. 🔌 **Connect your client:** for Claude Code, run the command under
+   [Claude Code](#claude-code). Other clients are listed under
+   [Connect your client](#-connect-your-client).
+
+Then ask your assistant "what screens are in this Figma file?" with a file
+link. To let it edit, set up the [kit bridge plugin](#-editing-the-kit-bridge-plugin).
+
+## 📦 Install
+
+| Way | For |
+|---|---|
+| [Install script](#install-script) | Linux, macOS, Windows: the usual way |
+| [Claude Desktop bundle](#claude-desktop) | Claude Desktop, nothing else to install |
+| [By hand](#by-hand) | Downloading the file yourself |
+| [From source](#from-source-or-docker) | Rust users, or a Docker image |
+
+### Install script
+
+```sh
+# Linux and macOS
+curl -fsSL https://raw.githubusercontent.com/RedFoxxo/kit/main/install.sh | sh
+```
+
+```powershell
+# Windows, in PowerShell
+irm https://raw.githubusercontent.com/RedFoxxo/kit/main/install.ps1 | iex
+```
+
+The script downloads the file for your system from the
+[latest release](https://github.com/RedFoxxo/kit/releases/latest), checks it
+against the release's `SHA256SUMS`, and installs `kit` in `~/.local/bin`
+(Windows: `%LOCALAPPDATA%\Programs\kit`). If that folder isn't on your `PATH`,
+it adds it: log out and back in (Windows: open a new terminal), then check
+with `kit --version`.
+
+🔄 **Update:** run the same line again, then `kit plugin` if you edit with
+the plugin.
+
+⚙️ **Options**, set for the script:
+
+| Variable | Effect |
+|---|---|
+| `KIT_VERSION` | Install a given release, e.g. `KIT_VERSION=2.0.0` |
+| `KIT_INSTALL_DIR` | Install into another folder |
+| `KIT_NO_MODIFY_PATH=1` | Leave your `PATH` alone |
+
+For example `curl -fsSL …/install.sh | KIT_VERSION=2.0.0 sh`, or in
+PowerShell `$env:KIT_VERSION = '2.0.0'` before `irm … | iex`.
+
+### Claude Desktop
+
+Download `kit.mcpb` from the
+[latest release](https://github.com/RedFoxxo/kit/releases/latest) and open it,
+or drag it into **Settings → Extensions**. Claude Desktop asks for your token
+or OAuth app (kept in the system's secure storage) and runs kit from the
+bundle.
+
+### By hand
+
+Download the file for your system from the
+[latest release](https://github.com/RedFoxxo/kit/releases/latest) into a folder
+on your `PATH` and rename it to `kit` (`kit.exe` on Windows):
+
+| System | File |
+|---|---|
+| 🐧 Linux x64 | `kit-linux-x64` |
+| 🐧 Linux arm64 | `kit-linux-arm64` |
+| 🍎 macOS, Apple silicon | `kit-macos-arm64` |
+| 🍎 macOS, Intel | `kit-macos-x64` |
+| 🪟 Windows x64, also Windows on ARM | `kit-windows-x64.exe` |
+
+On Linux and macOS, make it executable: `chmod +x kit`. On macOS, a file
+downloaded with a browser also needs `xattr -d com.apple.quarantine kit` once.
+
+### From source or Docker
+
+- 🦀 With Rust: `cargo install kit-mcp --locked` (the crate is `kit-mcp`; the
+  program is `kit`), or
+  `cargo install --git https://github.com/RedFoxxo/kit --tag v2.0.0 --locked`.
+- 🐳 Docker: `docker build -t kit .` in a clone, then
+  `docker run -i --rm -e FIGMA_TOKEN kit`. Reading works; the bridge for edits
+  needs kit on the machine running Figma.
+
+## ⚙️ Settings
 
 kit reads its settings from environment variables, which your MCP client
 passes to it:
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `FIGMA_CLIENT_ID`, `FIGMA_CLIENT_SECRET` | one of the two ways | Your Figma OAuth app: browser sign-in with `auth_login`. Wins over `FIGMA_TOKEN`. The secret is never logged or returned |
-| `FIGMA_TOKEN` | one of the two ways | Personal access token. Never logged or returned |
-| `KIT_CACHE_DIR` | no | Cache folder, default `~/.kit/cache` |
+| `FIGMA_CLIENT_ID`, `FIGMA_CLIENT_SECRET` | one of the two ways | Your Figma OAuth app: [browser sign-in](#browser-sign-in-oauth-app) with `auth_login`. Wins over `FIGMA_TOKEN`. The secret is never logged or returned |
+| `FIGMA_TOKEN` | one of the two ways | [Personal access token](#personal-access-token). Never logged or returned |
+| `KIT_CACHE_DIR` | | Cache folder, default `~/.kit/cache` |
+
+🔒 Keep secrets out of config files: export them in your shell profile and let
+the client pass them through, as the examples below do.
+
+### Personal access token
+
+1. Create a Figma personal access token (Figma → Settings → Security →
+   Personal access tokens) with the scopes `file_content:read`,
+   `file_metadata:read`, `file_comments:read` and, for `write_comment`,
+   `file_comments:write`.
+2. Store it as `FIGMA_TOKEN` in your environment, never in a config file.
+   Figma tokens expire; create a new one when kit reports a `403` on every
+   file.
 
 ### Browser sign-in (OAuth app)
 
@@ -41,8 +154,9 @@ Users sign in once per machine in the browser; kit renews the sign-in by
 itself, so nobody copies tokens or replaces expired ones.
 
 1. At [figma.com/developers/apps](https://www.figma.com/developers/apps),
-   create an app owned by your team or organization. A **private** app needs no
-   review by Figma, and only members of that team or organization can sign in.
+   create an app owned by your team or organization. A **private** app needs
+   no review by Figma, and only members of that team or organization can sign
+   in.
 2. Add the redirect URL `http://127.0.0.1:7390/callback` and the scopes
    `current_user:read`, `file_content:read`, `file_metadata:read`,
    `file_comments:read` and `file_comments:write`, then publish it. Figma
@@ -62,46 +176,37 @@ itself, so nobody copies tokens or replaces expired ones.
    with the link to open by hand (the sign-in keeps waiting for 10 minutes);
    any tool answers "Not signed in" until then.
 
-The sign-in is kept in `~/.kit/auth.json`, readable by the user only, and
-shared by every kit session. kit refreshes the access token a day before it
-expires (Figma's last 90 days), or halfway through the life of a shorter one.
-When Figma no longer accepts it (the user revoked the app, for example), tools
-say so and ask for `auth_login` again.
+The sign-in is kept in `~/.kit/auth.json`, readable by you only, and shared by
+every kit session. kit refreshes the access token a day before it expires
+(Figma's last 90 days), or halfway through the life of a shorter one. When
+Figma no longer accepts it (you revoked the app, for example), tools say so
+and ask for `auth_login` again.
 
-- **Switch account:** ask for `auth_login` with `force`.
-- **Sign out:** delete `~/.kit/auth.json`, then restart your AI tool (a
+- 👤 **Switch account:** ask for `auth_login` with `force`.
+- 🚪 **Sign out:** delete `~/.kit/auth.json`, then restart your AI tool (a
   running kit keeps the token it already loaded). To also cut kit's access on
   Figma's side, remove the app from the connected apps in your Figma account
   settings.
-- **No browser on the machine (SSH, containers):** Figma sends the browser
+- 🖥️ **No browser on the machine (SSH, containers):** Figma sends the browser
   back to `127.0.0.1:7390` on the machine running kit, so the browser must run
   there too. After 30 seconds `auth_login` answers with the link; open it in
   a browser on that machine, or use `FIGMA_TOKEN` instead.
-- **`Port 7390 is busy`:** another kit session is already waiting for a
+- ⏳ **`Port 7390 is busy`:** another kit session is already waiting for a
   sign-in. Finish that one, or wait up to 10 minutes for it to expire.
 
-### Personal access token
-
-1. Create a Figma personal access token (Figma → Settings → Security →
-   Personal access tokens) with the scopes `file_content:read`,
-   `file_metadata:read`, `file_comments:read` and, for `write_comment`,
-   `file_comments:write`.
-2. Store it as `FIGMA_TOKEN` in your environment, never in a config file.
-   Figma tokens expire; create a new one when kit reports a `403` on every
-   file.
+## 🔌 Connect your client
 
 ### Claude Code
 
-Register the server once for all your projects. `${FIGMA_TOKEN}` is read from
-your environment when the server starts, so the token is not stored in the
-config (for the browser sign-in, put `FIGMA_CLIENT_ID` and
-`FIGMA_CLIENT_SECRET` in `env` instead):
+Register kit once for all your projects. `${FIGMA_TOKEN}` is read from your
+environment when the server starts, so the token isn't stored in the config
+(for the browser sign-in, put `FIGMA_CLIENT_ID` and `FIGMA_CLIENT_SECRET` in
+`env` instead):
 
 ```sh
 claude mcp add-json kit --scope user '{
   "type": "stdio",
-  "command": "npx",
-  "args": ["-y", "@redfoxxo/kit@1"],
+  "command": "kit",
   "env": { "FIGMA_TOKEN": "${FIGMA_TOKEN}" }
 }'
 ```
@@ -135,7 +240,7 @@ Add the server and the permission rules to `opencode.json` (global:
     "servers": {
       "kit": {
         "type": "local",
-        "command": ["npx", "-y", "@redfoxxo/kit@1"],
+        "command": ["kit"],
         "environment": { "FIGMA_TOKEN": "{env:FIGMA_TOKEN}" }
       }
     }
@@ -158,14 +263,13 @@ connected.
 ### Other MCP clients
 
 Any client that starts local (stdio) servers works. Most accept an
-`mcpServers` block like this one (Claude Desktop, Cursor, ...):
+`mcpServers` block like this one (Cursor, ...):
 
 ```json
 {
   "mcpServers": {
     "kit": {
-      "command": "npx",
-      "args": ["-y", "@redfoxxo/kit@1"],
+      "command": "kit",
       "env": { "FIGMA_TOKEN": "${FIGMA_TOKEN}" }
     }
   }
@@ -175,14 +279,15 @@ Any client that starts local (stdio) servers works. Most accept an
 Whether `${FIGMA_TOKEN}` is read from your environment depends on the client;
 where it is not, the token ends up in that file, so keep the file private.
 
-### Editing: the kit bridge plugin
+## 🎨 Editing: the kit bridge plugin
 
 Figma's REST API cannot change designs, so edits go through a plugin running
-in Figma desktop. It talks to kit over a WebSocket on `localhost`
-(ports 7380–7389) and connects to every kit session running on the machine.
+in Figma desktop (the browser version cannot run development plugins). It
+talks to kit over a WebSocket on `localhost` (ports 7380–7389) and connects to
+every kit session running on the machine.
 
-1. Run `npx -y @redfoxxo/kit@1 plugin`. It copies the plugin to `~/.kit/plugin`,
-   writes the bridge key into it, and prints the manifest path.
+1. Run `kit plugin`. It writes the plugin to `~/.kit/plugin` with the bridge
+   key in it, and prints the manifest path.
 2. In Figma desktop: Plugins → Development → Import plugin from manifest…, and
    pick that path. Once per machine.
 3. Open the file to edit and run Plugins → Development → kit bridge. Keep its
@@ -194,26 +299,35 @@ the file named in the call; kit never guesses between open files.
 The plugin proves itself with a key from `~/.kit/bridge.key` (readable by you
 only) that `kit plugin` writes into its copy, and kit refuses connections
 without it, from websites, and for other host names. After updating kit, run
-`kit plugin` again when `read_bridge` reports a refused connection or says the
-plugin is outdated, then close and relaunch the plugin in Figma.
+`kit plugin` again, then close and relaunch the plugin in Figma; `read_bridge`
+also says so when it refused a connection or the plugin is outdated.
 
-### Files kit keeps
+## 🧰 Tools
 
-| Path | What |
-|---|---|
-| `~/.kit/auth.json` | The browser sign-in (OAuth tokens), readable by you only |
-| `~/.kit/bridge.key` | The key the kit bridge plugin sends, readable by you only |
-| `~/.kit/plugin/` | The plugin copy Figma imports |
-| `~/.kit/cache/` | File snapshots and renders per file version (`KIT_CACHE_DIR`) |
-
-## Tools
+### 🔐 Permission tiers
 
 Tool names start with their tier, so client approval rules can allow reads,
 ask before changes and block `exec_run`:
 
-- `read_`: reads only. `auth_`: kit's own sign-in, changes no design.
-- `write_`, `delete_`: change the file. `exec_`: runs any code the assistant
-  writes in the plugin, with full access to the open file.
+| Tier | What it does | Suggested rule |
+|---|---|---|
+| `read_` | Reads only | allow |
+| `auth_` | kit's own sign-in; changes no design | allow |
+| `write_` | Changes the file | ask |
+| `delete_` | Deletes nodes | ask |
+| `exec_` | Runs any code the assistant writes in the plugin, with full access to the open file | deny, or ask |
+
+### 📚 Tool list
+
+Your client sends every listed tool to the model with each request:
+
+| Setup | Tools | Cost per request |
+|---|---|---|
+| `FIGMA_TOKEN` | 13 | about 2,700 tokens |
+| OAuth app | 14 (with `auth_login`) | about 2,800 tokens |
+
+<details>
+<summary>🟢 <b>read</b> (8)</summary>
 
 | Tool | What it does |
 |---|---|
@@ -225,25 +339,68 @@ ask before changes and block `exec_run`:
 | `read_styles` | Variables per collection and mode (plugin), styles with values, components and component sets with keys |
 | `read_render` | A picture of one node, longest side 1024px by default, with its token cost; live from Figma when the plugin runs in the file |
 | `read_bridge` | Files open in Figma with the plugin running, and the nodes selected in each |
+
+</details>
+
+<details>
+<summary>🟡 <b>write</b> (3)</summary>
+
+| Tool | What it does |
+|---|---|
 | `write_props` | Change texts (mixed styles too), paints, images, effects, layout and component properties; turn a node into a component (plugin) |
 | `write_create` | Create frames, sections, shapes, texts, components, variant sets and instances, nested trees in one call (plugin) |
 | `write_comment` | Post a comment or a reply (REST, no plugin needed) |
+
+</details>
+
+<details>
+<summary>🟠 <b>delete</b> (1)</summary>
+
+| Tool | What it does |
+|---|---|
 | `delete_nodes` | Delete nodes (plugin) |
+
+</details>
+
+<details>
+<summary>🔴 <b>exec</b> (1)</summary>
+
+| Tool | What it does |
+|---|---|
 | `exec_run` | Run JavaScript with the full Figma Plugin API (plugin) |
-| `auth_login` | Sign in to Figma in the browser; `force` switches account. Only with an OAuth app |
 
-What kit enforces:
+</details>
 
-- Read answers are plain text under ~20K characters; longer ones end with
-  `[more: …; call again with offset=N]` instead of being cut.
-- Edits answer with the changed nodes only, and every edit call is one undo
-  step in Figma.
-- Edits go only to the plugin running in the named file; an outdated plugin
-  is refused with instructions to update it.
-- Images for `image` props are read by kit (the plugin has no file or network
-  access): PNG, JPEG or GIF, up to 20 MB, from a file path or an http(s) URL.
+<details>
+<summary>🔑 <b>auth</b> (1, only with an OAuth app)</summary>
 
-## Limitations
+| Tool | What it does |
+|---|---|
+| `auth_login` | Sign in to Figma in the browser; `force` switches account |
+
+</details>
+
+### 📏 Rules kit follows
+
+- 📄 **Answers are paged, not cut.** Read answers are plain text under ~20K
+  characters; longer ones end with `[more: …; call again with offset=N]`.
+- ↩️ **One call, one undo step.** Edits answer with the changed nodes only.
+- 🎯 **Only the named file.** Edits go only to the plugin running in that
+  file; an outdated plugin is refused with instructions to update it.
+- 🖼️ **kit reads images for the plugin,** which has no file or network
+  access: PNG, JPEG or GIF, up to 20 MB, from a file path or an http(s) URL.
+- ✋ **Unknown argument names are refused** instead of ignored.
+
+### 📁 Files kit keeps
+
+| Path | What |
+|---|---|
+| `~/.kit/auth.json` | The browser sign-in (OAuth tokens), readable by you only |
+| `~/.kit/bridge.key` | The key the kit bridge plugin sends, readable by you only |
+| `~/.kit/plugin/` | The plugin copy Figma imports |
+| `~/.kit/cache/` | File snapshots and renders per file version (`KIT_CACHE_DIR`) |
+
+## ⚠️ Limitations
 
 - Editing needs Figma desktop with the kit bridge plugin running in the file;
   reading and comments work without it.
@@ -259,10 +416,24 @@ What kit enforces:
   nodes can freeze the file for a minute. kit stops waiting after 120 seconds,
   but the work may still finish.
 
-## Development
+## ⬆️ Upgrading from 1.x
 
-See [DEVELOPMENT.md](DEVELOPMENT.md).
+kit 1.x ran through `npx` from the npm package `@redfoxxo/kit`, which gets no
+new versions.
 
-## License
+1. Install kit as [above](#-install).
+2. In your client's config, change `"command": "npx", "args": ["-y", "@redfoxxo/kit@1"]`
+   to `"command": "kit"` (opencode: `"command": ["kit"]`).
+3. Tool names, settings, permission rules, the plugin and the files in
+   `~/.kit` stay the same: no need to sign in again or reimport the plugin.
+   One behaviour change: unknown argument names are refused instead of
+   ignored.
 
-MIT
+## 🛠️ Development
+
+Building from source, running the tests and releasing are described in
+[DEVELOPMENT.md](DEVELOPMENT.md).
+
+## 📄 License
+
+[MIT](LICENSE)

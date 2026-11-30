@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { FakeFigma } from './fake-figma.mjs'
+
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]).toString('base64')
+
+describe('plugin: create', () => {
+  it('builds a nested tree in one undo step and reports depth', async () => {
+    const figma = new FakeFigma()
+    const r = await figma.call('create', {
+      nodes: [{ type: 'FRAME', props: { name: 'Card' }, children: [{ type: 'TEXT', props: { text: 'Hi' } }, { type: 'RECTANGLE' }] }],
+    })
+    assert.deepEqual(r.changed.map((c) => [c.type, c.depth]), [['FRAME', 0], ['TEXT', 1], ['RECTANGLE', 1]])
+    assert.equal(figma.node(r.changed[0].id).children.length, 2)
+    assert.equal(figma.undoSteps, 1)
+  })
+
+  it('removes a node whose props fail and keeps building its siblings', async () => {
+    const figma = new FakeFigma()
+    const r = await figma.call('create', { nodes: [{ type: 'FRAME', props: { name: 'Bad', bogus: 1 } }, { type: 'FRAME', props: { name: 'Ok' } }] })
+    assert.deepEqual(r.errors, ['FRAME "Bad": unknown property "bogus"'])
+    assert.deepEqual(figma.page.children.map((c) => c.name), ['Ok'])
+  })
+
+  it('keeps an explicit size fixed and hugs the unsized axis when auto layout is on', async () => {
+    const figma = new FakeFigma()
+    const r = await figma.call('create', { nodes: [{ type: 'FRAME', props: { layoutMode: 'VERTICAL', width: 1440 } }] })
+    const n = figma.node(r.changed[0].id)
+    assert.deepEqual([n.width, n.layoutSizingHorizontal, n.layoutSizingVertical], [1440, 'FIXED', 'HUG'])
+  })
+
+  it('leaves sizing alone on nodes without auto layout', async () => {
+    const figma = new FakeFigma()
+    const r = await figma.call('create', { nodes: [{ type: 'FRAME' }] })
+    const n = figma.node(r.changed[0].id)
+    assert.deepEqual([n.layoutSizingHorizontal, n.layoutSizingVertical], ['FIXED', 'FIXED'])
+  })
+
+  it('combines COMPONENT children into a variant set listed before them', async () => {
+    const figma = new FakeFigma()
+    const r = await figma.call('create', {
+      nodes: [{ type: 'COMPONENT_SET', props: { name: 'Pill' }, children: [{ type: 'COMPONENT', props: { name: 'State=Go' } }, { type: 'COMPONENT', props: { name: 'State=Hold' } }] }],
+    })
+    assert.deepEqual(r.changed.map((c) => `${c.depth} ${c.type} ${c.name}`), ['0 COMPONENT_SET Pill', '1 COMPONENT State=Go', '1 COMPONENT State=Hold'])
+    assert.deepEqual(figma.node(r.changed[0].id).children.map((c) => c.name), ['State=Go', 'State=Hold'])
+  })
+
+  it('refuses variants that are not components', async () => {
+    const figma = new FakeFigma()
+    const r = await figma.call('create', { nodes: [{ type: 'COMPONENT_SET', children: [{ type: 'FRAME' }] }] })
+    assert.deepEqual(r.errors, ['COMPONENT_SET: children must be COMPONENT, got FRAME', 'COMPONENT_SET: no variants were created'])
+    assert.equal(figma.page.children.length, 0)
+  })
+})
+
+describe('plugin: props', () => {
+  it('turns a frame into a component and reports the new id', async () => {
+    const figma = new FakeFigma()
+    const made = await figma.call('create', { nodes: [{ type: 'FRAME', props: { name: 'Button' }, children: [{ type: 'TEXT', props: { text: 'Go' } }] }] })
+    const frameId = made.changed[0].id
+    const r = await figma.call('props', { edits: [{ id: frameId, props: { component: true } }] })
+    const component = figma.node(r.changed[0].id)
+    assert.deepEqual([component.type, component.name, component.children.length], ['COMPONENT', 'Button', 1])
+    assert.equal(figma.node(frameId).removed, true)
+  })
+
+  it('styles every occurrence of a word, or only the first', async () => {
+    const figma = new FakeFigma()
+    const made = await figma.call('create', { nodes: [{ type: 'TEXT', props: { text: 'GO go GO' } }] })
+    const id = made.changed[0].id
+    await figma.call('props', {
+      edits: [{ id, props: { textRanges: [{ text: 'GO', fontName: { family: 'Inter', style: 'Bold' } }, { text: 'GO', first: true, fills: '#FF0000' }] } }],
+    })
+    const ranges = figma.node(id).ranges.map(([m, s, e]) => `${m} ${s}-${e}`)
+    assert.deepEqual(ranges, ['FontName 0-2', 'FontName 6-8', 'Fills 0-2'])
+  })
+
+  it('applies ranges to the new text when both change in one edit', async () => {
+    const figma = new FakeFigma()
+    const made = await figma.call('create', { nodes: [{ type: 'TEXT', props: { text: 'old' } }] })
+    const id = made.changed[0].id
+    await figma.call('props', { edits: [{ id, props: { textRanges: [{ text: 'new', fontSize: 20 }], text: 'brand new' } }] })
+    assert.deepEqual(figma.node(id).ranges, [['FontSize', 6, 9, 20]])
+  })
+
+  it('reports a range that is not in the text', async () => {
+    const figma = new FakeFigma()
+    const made = await figma.call('create', { nodes: [{ type: 'TEXT', props: { text: 'abc' } }] })
+    const r = await figma.call('props', { edits: [{ id: made.changed[0].id, props: { textRanges: [{ text: 'zz', fontSize: 9 }] } }] })
+    assert.deepEqual(r.errors, [`${made.changed[0].id}: "zz" not found in the text`])
+  })
+
+  it('fills a node with an image sent as base64', async () => {
+    const figma = new FakeFigma()
+    const made = await figma.call('create', { nodes: [{ type: 'RECTANGLE' }] })
+    const id = made.changed[0].id
+    await figma.call('props', { edits: [{ id, props: { image: { data: PNG, scaleMode: 'FIT' } } }] })
+    assert.deepEqual(structuredClone(figma.node(id).fills), [{ type: 'IMAGE', imageHash: 'img-11', scaleMode: 'FIT' }])
+  })
+
+  it('expands effect shorthand', async () => {
+    const figma = new FakeFigma()
+    const made = await figma.call('create', { nodes: [{ type: 'FRAME', props: { effects: [{ type: 'glow', color: '#73FB9F80', radius: 20 }, { type: 'blur' }] } }] })
+    const effects = structuredClone(figma.node(made.changed[0].id).effects)
+    assert.equal(effects.length, 2)
+    const [glow, blur] = effects
+    assert.deepEqual([glow.type, glow.offset, glow.radius, glow.color.a], ['DROP_SHADOW', { x: 0, y: 0 }, 20, 128 / 255])
+    assert.deepEqual([blur.type, blur.radius], ['LAYER_BLUR', 8])
+  })
+
+  it('selects and shows the nodes marked select, once per call', async () => {
+    const figma = new FakeFigma()
+    const r = await figma.call('create', { nodes: [{ type: 'FRAME', props: { select: true } }, { type: 'FRAME' }, { type: 'FRAME', props: { select: true } }] })
+    const ids = [r.changed[0].id, r.changed[2].id]
+    assert.deepEqual(figma.zoomedTo, ids)
+    assert.deepEqual(Array.from(figma.page.selection, (n) => n.id), ids)
+  })
+})
+
+describe('plugin: info and variables', () => {
+  it('lists the selection, capped at 50, with the exact count', async () => {
+    const figma = new FakeFigma()
+    figma.page.selection = Array.from({ length: 60 }, () => figma.create('FRAME'))
+    const info = await figma.call('info')
+    assert.deepEqual([info.selection, info.selected.length, info.protocol], [60, 50, 3])
+  })
+
+  it('reads variables per mode, with hex colors and aliases by name', async () => {
+    const figma = new FakeFigma()
+    figma.variables = {
+      collections: [{ id: 'c1', name: 'Theme', modes: [{ modeId: 'm1', name: 'Light' }, { modeId: 'm2', name: 'Dark' }] }],
+      variables: [
+        { id: 'v1', name: 'brand', resolvedType: 'COLOR', variableCollectionId: 'c1', valuesByMode: { m1: { r: 1, g: 0, b: 0, a: 1 }, m2: { r: 0, g: 0, b: 0, a: 0.5 } } },
+        { id: 'v2', name: 'button/bg', resolvedType: 'COLOR', variableCollectionId: 'c1', valuesByMode: { m1: { type: 'VARIABLE_ALIAS', id: 'v1' }, m2: { type: 'VARIABLE_ALIAS', id: 'v1' } } },
+        { id: 'v3', name: 'radius', resolvedType: 'FLOAT', variableCollectionId: 'c1', valuesByMode: { m1: 8, m2: 8 } },
+      ],
+    }
+    assert.deepEqual(await figma.call('variables'), [
+      {
+        name: 'Theme',
+        modes: ['Light', 'Dark'],
+        variables: [
+          { name: 'brand', type: 'COLOR', values: ['#FF0000', '#00000080'] },
+          { name: 'button/bg', type: 'COLOR', values: ['→ brand', '→ brand'] },
+          { name: 'radius', type: 'FLOAT', values: ['8', '8'] },
+        ],
+      },
+    ])
+  })
+})

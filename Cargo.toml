@@ -1,0 +1,44 @@
+[package]
+# On crates.io as kit-mcp (`kit` is another crate there); the program is still `kit`.
+name = "kit-mcp"
+# The one place the version lives: `kit --version` and `serverInfo.version` read it.
+version = "2.0.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Token-lean MCP server for Figma: read designs as compact text, render only on demand, edit through a bridge plugin"
+license = "MIT"
+repository = "https://github.com/RedFoxxo/kit"
+readme = "README.md"
+# crates.io: at most 5 keywords, each under 20 characters.
+keywords = ["mcp", "mcp-server", "figma", "design", "ai"]
+categories = ["command-line-utilities", "web-programming::http-client"]
+include = ["/src/**", "/plugin/manifest.json", "/plugin/code.js", "/plugin/ui.html", "/tests/golden/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/CHANGELOG.md", "/LICENSE"]
+
+[[bin]]
+name = "kit"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.23"
+# Keeps Figma's map order (styles, components) as the TypeScript build did.
+indexmap = { version = "2", features = ["serde"] }
+regex = "1.13"
+# ring instead of reqwest's default aws-lc-rs: it builds for every release target with
+# nothing but a C compiler (no cmake or NASM), including static musl Linux builds.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
+# SHA-256 (sign-in PKCE), SHA-1 (WebSocket handshake) and random keys; rustls already builds it.
+ring = "0.17"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# Figma files are parsed into typed nodes with only the fields kit reads, not kept as JSON trees.
+serde = { version = "1", features = ["derive"] }
+# preserve_order: answers keep the plugin's key order, as JSON.stringify does.
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["rt", "macros", "io-std", "io-util", "net", "sync", "time", "fs"] }
+# Search ignores accents (NFD, then the diacritics dropped).
+unicode-normalization = "0.1"
+url = "2.5"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

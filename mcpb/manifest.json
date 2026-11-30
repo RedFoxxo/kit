@@ -1,0 +1,89 @@
+{
+  "manifest_version": "0.3",
+  "name": "kit",
+  "display_name": "kit (Figma)",
+  "version": "0.0.0",
+  "description": "Token-lean MCP server for Figma: read designs as compact text, render only on demand, edit through a bridge plugin.",
+  "long_description": "kit lets AI assistants read Figma designs through the [Figma REST API](https://www.figma.com/developers/api) as compact text: outlines, the visible text of screens, layer structure and design tokens, with renders only when asked. With the kit bridge plugin running in Figma desktop it also edits: changes texts and properties, creates and deletes nodes, and runs plugin code. Sign in with a personal access token, or with your own Figma OAuth app through the browser. The plugin is embedded in kit: run `kit plugin` once (and after each update) and import the manifest it prints in Figma desktop.",
+  "author": {
+    "name": "RedFoxxo",
+    "url": "https://github.com/RedFoxxo"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RedFoxxo/kit.git"
+  },
+  "homepage": "https://github.com/RedFoxxo/kit",
+  "documentation": "https://github.com/RedFoxxo/kit#readme",
+  "support": "https://github.com/RedFoxxo/kit/issues",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/kit",
+    "mcp_config": {
+      "command": "/bin/sh",
+      "args": [
+        "${__dirname}/server/launch.sh"
+      ],
+      "env": {
+        "FIGMA_TOKEN": "${user_config.token}",
+        "FIGMA_CLIENT_ID": "${user_config.client_id}",
+        "FIGMA_CLIENT_SECRET": "${user_config.client_secret}",
+        "KIT_CACHE_DIR": "${user_config.cache_dir}"
+      },
+      "platform_overrides": {
+        "win32": {
+          "command": "${__dirname}/server/kit.exe",
+          "args": []
+        }
+      }
+    }
+  },
+  "tools": [],
+  "keywords": [
+    "figma",
+    "design",
+    "design-tokens",
+    "ui",
+    "mcp"
+  ],
+  "license": "MIT",
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ]
+  },
+  "user_config": {
+    "token": {
+      "type": "string",
+      "title": "Personal access token",
+      "description": "A Figma personal access token. Leave it empty to sign in through the browser with your own OAuth app below.",
+      "sensitive": true,
+      "required": false,
+      "default": ""
+    },
+    "client_id": {
+      "type": "string",
+      "title": "OAuth client id",
+      "description": "Client id of your own Figma OAuth app, to sign in through the browser instead of using a token (needs the client secret too)",
+      "required": false,
+      "default": ""
+    },
+    "client_secret": {
+      "type": "string",
+      "title": "OAuth client secret",
+      "description": "Client secret of your own Figma OAuth app",
+      "sensitive": true,
+      "required": false,
+      "default": ""
+    },
+    "cache_dir": {
+      "type": "string",
+      "title": "Cache folder",
+      "description": "Where file snapshots are kept (default ~/.kit/cache)",
+      "required": false,
+      "default": ""
+    }
+  }
+}

@@ -14,14 +14,20 @@ cannot change nodes.
 kit is generic: it must not mention or depend on any other plugin, tool or
 company workflow.
 
+Status: version 2.0.0, the Rust rewrite of the TypeScript 1.2.1 with the same
+tools and answers. Released as one executable (GitHub Release binaries,
+install scripts, Claude Desktop bundle, crates.io `kit-mcp`); clients run
+`kit`. The Figma plugin in `plugin/` stays JavaScript and is embedded in the
+executable.
+
 ## Token budget rules
 
 These are the reason kit exists. Every change must keep them:
 
-- **Few tools.** The tool list is sent with every request. `server.ts` serves
-  it without schema noise (draft URL, safe-integer bounds, record keywords);
-  `tests/tools.test.ts` caps names, descriptions and schemas at 10,000
-  characters.
+- **Few tools.** The tool list is sent with every request. `tools::list`
+  serves it without schema noise (draft URL, safe-integer bounds, record
+  keywords); a test in `src/tools/mod.rs` caps names, descriptions and schemas
+  at 10,000 characters, and `tests/golden/tools.json` pins the list.
 - **Text first.** Answers are plain text lines, not JSON trees. A page is at
   most `PAGE_CHARS` (20,000) characters; longer answers end with a
   `[more: …; offset=N]` footer, never a cut in the middle of a line.
@@ -33,20 +39,41 @@ These are the reason kit exists. Every change must keep them:
 
 ## Stack
 
-- TypeScript (strict), ESM, Node `>=22.12`
-- `@modelcontextprotocol/sdk` (stdio), `zod` for input schemas, `vitest`
-- No other runtime dependencies. Add a library only for a need the standard
-  library cannot meet, and ask first. Versions are pinned exactly.
+Rust (edition 2024, stable, 1.85 or newer): `tokio` (current-thread runtime;
+big files are parsed on a blocking thread), `reqwest` with rustls and ring,
+`ring` (PKCE, WebSocket handshake, random keys), `serde`/`serde_json` (with
+`preserve_order`) and `indexmap`, `regex`, `unicode-normalization`, `base64`,
+`url`. No MCP SDK: `src/mcp.rs` speaks the protocol by hand, and
+`src/bridge/ws.rs` is a minimal WebSocket server. Add a crate only for a
+concrete need these cannot meet.
 
-Commands, trying the plugin by hand and releasing: `DEVELOPMENT.md`.
+The version lives only in `Cargo.toml`. Commands, trying the plugin by hand
+and releasing: `DEVELOPMENT.md`.
 
 ## Configuration
 
-Environment variables are listed in `README.md` (Setup). `FIGMA_TOKEN`,
-`FIGMA_CLIENT_SECRET` and the OAuth tokens must **never** be logged or
-returned: `Auth.secrets()` lists them and `http.ts`/`auth.ts` redact them from
-errors. Everything kit keeps lives in `KIT_DIR` (`~/.kit`): `auth.json` and
-`bridge.key` (mode 600), `plugin/`, and `cache/` (folders mode 700).
+Environment variables are listed in `README.md` (Settings); `src/config.rs`
+checks them. `FIGMA_TOKEN`, `FIGMA_CLIENT_SECRET` and the OAuth tokens must
+**never** be logged or returned: `Auth::secrets()` lists them and
+`figma/http.rs`/`figma/auth.rs` redact them from errors. Everything kit keeps
+lives in `~/.kit`: `auth.json` and `bridge.key` (mode 600), `plugin/`, and
+`cache/` (folders mode 700). The TypeScript kit used the same files, so both
+can run on one machine.
+
+## Answers match the TypeScript build
+
+Answers are text the model reads, and the port kept them byte for byte.
+`src/format/js.rs` does what JavaScript did where Rust differs: number to
+text, `Math.round`, `toFixed` (exact ties round up), lengths and cuts in
+UTF-16 units, `\s` and `trim`, accent folding, `localeCompare` for style
+names. Use it for every number or cut that reaches an answer. `FigmaFile`
+keeps nodes in the order the TypeScript map held them (a stack walk, last
+child first), which is the order `read_search` lists matches in.
+
+Figma files are parsed into typed nodes with only the fields kit reads
+(`figma/types.rs`), so a big file costs memory only for those; a field of an
+unexpected type reads as absent instead of failing the file. The disk cache
+keeps the downloaded bytes as they came.
 
 ## Sign-in rules
 
@@ -68,31 +95,37 @@ errors. Everything kit keeps lives in `KIT_DIR` (`~/.kit`): `auth.json` and
 
 ```
 src/
-  index.ts          bootstrap: `kit` (stdio server, starts the bridge) and `kit plugin` (copies plugin/ with the bridge key to ~/.kit/plugin)
-  server.ts         tool registration; tier prefix check, MCP annotations, the compact tools/list
-  config.ts         env loading, KIT_DIR and BRIDGE_KEY_FILE
+  main.rs           `kit` (stdio server, starts the bridge), `kit plugin` (writes the embedded plugin with the bridge key to ~/.kit/plugin), --version, --help
+  mcp.rs            MCP over stdio by hand: initialize, ping, tools/list, tools/call (concurrent)
+  schema.rs         arguments checked against the published input schema; unknown names refused
+  config.rs         env loading, ~/.kit and the bridge key path
   figma/
-    auth.ts         tokenAuth (FIGMA_TOKEN) and OAuth: browser sign-in with PKCE and a loopback callback, shared token file, refresh
-    http.ts         the request functions: auth header, one retry after a refresh, redaction, Result
-    refs.ts         file keys and node ids from URLs
-    store.ts        FileStore (version check, disk cache) and FigmaFile (parent index, screen of a node)
-    types.ts        the subset of Figma's REST shapes kit reads
+    auth.rs         TokenAuth (FIGMA_TOKEN) and OAuth: browser sign-in with PKCE and a loopback callback, shared token file, refresh
+    http.rs         Transport (the network; tests fake Figma there), Http (what tools call; the replay fakes it), Api: auth header, one retry after a refresh, redaction
+    refs.rs         file keys and node ids from URLs
+    store.rs        FileStore (version check, disk cache) and FigmaFile (flat node list, parent index, screen of a node)
+    types.rs        the subset of Figma's REST shapes kit reads, parsed leniently
   format/
-    page.ts         response paging
-    nodes.ts        colors, sizes, text in reading order, accent folding
+    mod.rs          paging, colors, sizes, text in reading order
+    js.rs           JavaScript's number, string and sort behaviour (see above)
   tools/
-    types.ts, respond.ts, index.ts
-    auth.ts         auth_login, registered only with an OAuth app
-    plugin.ts       pick the plugin running in the named file (refuses an outdated one), run a change, report it
-    read/           read_outline, read_frame_text, read_search, read_comments,
-                    read_structure, read_styles (variables through the plugin), read_render (live through the plugin when it runs in the file), read_bridge (with the selection)
-    write/          edit.ts: write_props, write_create (nested children, components, variant sets), delete_nodes, exec_run;
-                    images.ts: reads image files and URLs into base64 for the plugin; comment.ts: write_comment (REST)
+    mod.rs          Ctx, tool registration, tier check, MCP annotations, the compact tools/list, call
+    respond.rs      text and image answers, failures, open_file, resolve_ids, file_header
+    plugin.rs       pick the plugin running in the named file (refuses an outdated one), run a change, report it
+    read.rs         read_outline, read_frame_text, read_search, read_comments, read_structure,
+                    read_styles (variables through the plugin), read_render (live through the plugin when it runs in the file), read_bridge (with the selection)
+    write.rs        write_props, write_create (nested children, components, variant sets), write_comment (REST), delete_nodes, exec_run;
+                    image props read from files and URLs into base64 for the plugin
+    auth.rs         auth_login, registered only with an OAuth app
   bridge/
-    ws.ts           minimal RFC 6455 server: loopback only, loopback Host, origin "null" or none, `?key=` checked, text frames up to 64 MB
-    bridge.ts       ports 7380–7389 (first free), connections, request/response by id with timeout, count of refused handshakes
-    setup.ts        bridgeKey (~/.kit/bridge.key, created once) and installPlugin (writes the key into ui.html)
+    ws.rs           minimal RFC 6455 server: loopback only, loopback Host, origin "null" or none, `?key=` checked, text frames up to 64 MB
+    mod.rs          ports 7380–7389 (first free), connections, request/response by id with timeout, count of refused handshakes
+    setup.rs        bridge_key (~/.kit/bridge.key, created once) and install_plugin (writes the key into ui.html)
+    testing.rs      (test) a fake plugin over a real WebSocket, raw handshakes
+  replay.rs         (test) replays tests/golden/transcripts.json against the tools
 plugin/             the Figma plugin, plain JS: manifest.json, code.js (Plugin API methods), ui.html (WebSocket)
+tests/golden/       tools.json (the released tools/list), transcripts.json (recorded calls with their answers), the fixture files
+tests/plugin/       plugin/code.js run in Node on a fake `figma` (node --test, no npm)
 ```
 
 ## Bridge rules
@@ -102,22 +135,23 @@ plugin/             the Figma plugin, plain JS: manifest.json, code.js (Plugin A
   when Figma hides it, file name) matches the file in the call. Never guess.
 - Every plugin method that changes the document ends with `figma.commitUndo()`,
   so one tool call is one undo step, and answers with `{ changed, errors }`.
-- After a change, `FileStore.forget` drops the in-memory snapshot. Figma's REST
+- After a change, `FileStore::forget` drops the in-memory snapshot. Figma's REST
   API shows plugin edits only seconds later, so until it reports a newer
   version, reads are marked `stale` and the answer header says so.
-- `PROTOCOL` in `src/bridge/bridge.ts` and in `plugin/code.js` must match. Bump
+- `PROTOCOL` in `src/bridge/mod.rs` and in `plugin/code.js` must match. Bump
   both whenever a plugin method or its parameters change: kit then refuses the
   old plugin and tells the user to run `kit plugin` and relaunch it.
-- `PORTS` in `src/bridge/bridge.ts`, `PORTS` in `plugin/ui.html` and
-  `devAllowedDomains` in `plugin/manifest.json` must list the same ports.
+- `PORTS` in `src/bridge/mod.rs`, `PORTS` in `plugin/ui.html` and
+  `devAllowedDomains` in `plugin/manifest.json` must list the same ports (a
+  test in `src/bridge/setup.rs` checks both rules).
 - The plugin must send the key from `~/.kit/bridge.key`: origin "null" alone
   does not identify it, since a sandboxed iframe on any website sends it too.
   `plugin/ui.html` keeps the placeholder `const KEY = 'KIT_BRIDGE_KEY'`, which
-  `installPlugin` replaces; never commit a real key. The key authenticates
+  `install_plugin` replaces; never commit a real key. The key authenticates
   the plugin to kit only: whatever listens on the ports first receives it and
   can drive the plugin, so a local process of another user is out of reach of
   this check.
-- `plugin/code.js` runs inside Figma. `tests/fake-figma.ts` runs it in Node
+- `plugin/code.js` runs inside Figma. `tests/plugin/fake-figma.mjs` runs it in Node
   against a fake `figma` that keeps the rules kit depends on (fonts loaded
   before text changes, removed nodes, variants must be components); still try
   a change by hand in a scratch file before relying on it.
@@ -132,16 +166,26 @@ Tool names carry their tier as prefix (`read_`, `write_`, `delete_`, `exec_`,
 Clients build approval rules on it, so a tool's prefix must match what it does.
 
 A "screen" is a node directly on a page or in a section that is not a section
-itself (`FigmaFile.frameOf`).
+itself (`FigmaFile::frame_of`).
 
 ## Tests
 
-`tests/fixture.ts` builds a small file and a fake HTTP layer that records
-calls. Bridge and write tests start a real bridge on ports 47380+ and connect
-a fake plugin with Node's `WebSocket`. Plugin tests (`tests/plugin.test.ts`)
-run `plugin/code.js` on `tests/fake-figma.ts`. Sign-in tests
-(`tests/auth.test.ts`) run `OAuth` against a fake Figma `fetch` with a
-temporary `auth.json` and a real loopback callback, one port per test from
-47395 (a started sign-in holds its port). Tests check behavior a user
-would notice: what an answer contains, what is left out, paging, which plugin
-gets a change, what ends up in the document, and how many requests are made.
+`cargo test` runs everything without network. `src/replay.rs` replays
+`tests/golden/transcripts.json`: every tool call the TypeScript kit answered,
+recorded through a real MCP client with a fake Figma API (routes by path) and
+a scripted plugin over the real bridge. Each answer, Figma request and plugin
+request must match; `DEVIATIONS` there lists the only allowed difference.
+A tool change that changes an answer updates the transcript on purpose: add
+or edit a step in `tests/golden/scenarios.json` and write the new answer
+into `transcripts.json` by hand (the TypeScript recorder is gone).
+
+Unit tests sit next to the code: sign-in (`figma/auth.rs`) against a fake
+`Transport` with a temporary `auth.json` and a real loopback callback, one
+port per test in 47395–47419 (a started sign-in holds its port); the bridge
+(`bridge/`) with a fake plugin on ports 47380–47389; the replay on 47500+,
+one per scenario. Tests run in parallel threads of one process: keep the
+ranges apart.
+Plugin tests (`node --test 'tests/plugin/*.test.mjs'`) run `plugin/code.js`
+on `tests/plugin/fake-figma.mjs`. Tests check behavior a user would notice:
+what an answer contains, what is left out, paging, which plugin gets a
+change, what ends up in the document, and how many requests are made.
