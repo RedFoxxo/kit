@@ -1,0 +1,117 @@
+{
+  "name": "Rich File",
+  "lastModified": "2026-11-02T09:15:00Z",
+  "version": "r1",
+  "styles": {
+    "S:fill": { "key": "kf", "name": "brand/primary", "styleType": "FILL", "description": "Main   brand\ncolor" },
+    "S:fill2": { "key": "kf2", "name": "Brand/Secondary", "styleType": "FILL" },
+    "S:fill3": { "key": "kf3", "name": "Ébène", "styleType": "FILL" },
+    "S:fill4": { "key": "kf4", "name": "brand-accent", "styleType": "FILL" },
+    "S:text": { "key": "kt", "name": "Text 10", "styleType": "TEXT" },
+    "S:text2": { "key": "kt2", "name": "Text 2", "styleType": "TEXT" },
+    "S:effect": { "key": "ke", "name": "Shadow/Card", "styleType": "EFFECT" },
+    "S:grid": { "key": "kg", "name": "Grid 12", "styleType": "GRID" },
+    "S:unused": { "key": "ku", "name": "Old", "styleType": "FILL" }
+  },
+  "components": {
+    "20:1": { "key": "c-go", "name": "State=Go", "componentSetId": "20:0" },
+    "20:2": { "key": "c-hold", "name": "State=Hold", "componentSetId": "20:0" },
+    "21:1": { "key": "c-icon", "name": "Icon" },
+    "22:1": { "key": "c-orphan", "name": "Orphan", "componentSetId": "99:0" }
+  },
+  "componentSets": { "20:0": { "key": "cs-pill", "name": "Pill" } },
+  "document": {
+    "id": "0:0",
+    "name": "Document",
+    "type": "DOCUMENT",
+    "children": [
+      {
+        "id": "0:1",
+        "name": " Design ",
+        "type": "CANVAS",
+        "children": [
+          {
+            "id": "10:1",
+            "name": "  Checkout\u00a0screen  ",
+            "type": "FRAME",
+            "absoluteBoundingBox": { "x": 0, "y": 0, "width": 375.5, "height": 812.49 },
+            "layoutMode": "VERTICAL",
+            "itemSpacing": 12.5,
+            "paddingTop": 24,
+            "paddingRight": 16,
+            "paddingBottom": 24,
+            "paddingLeft": 16,
+            "primaryAxisAlignItems": "SPACE_BETWEEN",
+            "counterAxisAlignItems": "CENTER",
+            "fills": [{ "type": "SOLID", "color": { "r": 0.1, "g": 0.2, "b": 0.3, "a": 1 } }, { "type": "GRADIENT_LINEAR" }, { "type": "SOLID", "visible": false, "color": { "r": 1, "g": 0, "b": 0 } }],
+            "cornerRadius": 4.5,
+            "opacity": 0.125,
+            "effects": [{ "type": "DROP_SHADOW", "radius": 6 }, { "type": "LAYER_BLUR", "visible": false }],
+            "styles": { "effect": "S:effect", "grid": "S:grid" },
+            "children": [
+              {
+                "id": "10:2",
+                "name": "Row",
+                "type": "FRAME",
+                "absoluteBoundingBox": { "x": 0, "y": 40, "width": 343, "height": 48 },
+                "layoutMode": "HORIZONTAL",
+                "itemSpacing": 0,
+                "paddingTop": 0,
+                "layoutSizingHorizontal": "FILL",
+                "layoutSizingVertical": "HUG",
+                "strokes": [{ "type": "SOLID", "color": { "r": 0, "g": 0, "b": 0 }, "opacity": 0.5 }],
+                "strokeWeight": 1.5,
+                "styles": { "fill": "S:fill4" },
+                "fills": [{ "type": "SOLID", "color": { "r": 1, "g": 0.5, "b": 0 } }],
+                "children": [
+                  { "id": "10:3", "name": "Price", "type": "TEXT", "characters": "€ 12,50\ttotale\u2003incl.", "absoluteBoundingBox": { "x": 200, "y": 44, "width": 80, "height": 20 }, "style": { "fontFamily": "Inter", "fontSize": 14, "fontWeight": 600, "lineHeightPx": 21.5 }, "styles": { "text": "S:text" }, "fills": [{ "type": "SOLID", "color": { "r": 0, "g": 0, "b": 0, "a": 0.8 } }], "styles2": {} },
+                  { "id": "10:4", "name": "Label", "type": "TEXT", "characters": "Totale", "absoluteBoundingBox": { "x": 0, "y": 47, "width": 80, "height": 20 }, "style": { "fontFamily": "Inter", "fontSize": 14 }, "styles": { "text": "S:text2", "fill": "S:fill3" }, "fills": [{ "type": "SOLID", "color": { "r": 0.2, "g": 0.2, "b": 0.2 } }] },
+                  { "id": "10:5", "name": "Icon", "type": "INSTANCE", "componentId": "21:1", "absoluteBoundingBox": { "x": 300, "y": 44, "width": 24, "height": 24 }, "visible": true },
+                  { "id": "10:6", "name": "Ghost", "type": "INSTANCE", "componentId": "404:1", "absoluteBoundingBox": { "x": 330, "y": 44, "width": 24, "height": 24 } }
+                ]
+              },
+              {
+                "id": "10:7",
+                "name": "Grid",
+                "type": "FRAME",
+                "layoutMode": "GRID",
+                "absoluteBoundingBox": { "x": 0, "y": 100, "width": 343, "height": 200 },
+                "children": [
+                  { "id": "10:8", "name": "Long", "type": "TEXT", "characters": "Questo è un testo molto lungo che serve a verificare che la riga venga accorciata correttamente dopo centoventi caratteri, e poi continua ancora per superare anche il limite di trecento caratteri che vale per il testo letto dagli schermi, così da controllare il taglio con i puntini finali nel punto giusto della frase.", "absoluteBoundingBox": { "x": 0, "y": 104, "width": 300, "height": 100 } },
+                  { "id": "10:10", "name": "Hidden", "type": "TEXT", "characters": "Nascosto", "visible": false, "absoluteBoundingBox": { "x": 0, "y": 110, "width": 30, "height": 10 } },
+                  { "id": "10:11", "name": "Same row", "type": "TEXT", "characters": "Riga stessa", "absoluteBoundingBox": { "x": -5, "y": 108, "width": 30, "height": 10 } },
+                  { "id": "10:12", "name": "Empty", "type": "TEXT", "characters": "   ", "absoluteBoundingBox": { "x": 0, "y": 150, "width": 30, "height": 10 } },
+                  { "id": "10:13", "name": "Total", "type": "TEXT", "characters": "Totale", "absoluteBoundingBox": { "x": 0, "y": 160, "width": 30, "height": 10 } }
+                ]
+              },
+              { "id": "10:14", "name": "Half", "type": "RECTANGLE", "absoluteBoundingBox": { "x": 0, "y": 300, "width": 0.5, "height": 2.5 }, "opacity": 1, "cornerRadius": 0 }
+            ]
+          },
+          {
+            "id": "10:9",
+            "name": "Wide strip",
+            "type": "FRAME",
+            "absoluteBoundingBox": { "x": 0, "y": 1000, "width": 16384, "height": 1000 },
+            "children": []
+          },
+          {
+            "id": "11:1",
+            "name": "Sezione vuota",
+            "type": "SECTION",
+            "children": [
+              { "id": "11:2", "name": "Nested section", "type": "SECTION", "children": [{ "id": "11:3", "name": "Inner screen", "type": "COMPONENT", "absoluteBoundingBox": { "x": 0, "y": 0, "width": 10, "height": 10 } }] },
+              { "id": "11:4", "name": "Loose vector", "type": "VECTOR" },
+              { "id": "11:5", "name": "Hidden group", "type": "GROUP", "visible": false, "absoluteBoundingBox": null }
+            ]
+          },
+          { "id": "20:0", "name": "Pill", "type": "COMPONENT_SET", "absoluteBoundingBox": { "x": 0, "y": 0, "width": 200, "height": 40 }, "children": [
+            { "id": "20:1", "name": "State=Go", "type": "COMPONENT", "absoluteBoundingBox": { "x": 0, "y": 0, "width": 100, "height": 40 }, "styles": { "fill": "S:fill", "stroke": "S:fill2" }, "fills": [{ "type": "SOLID", "color": { "r": 0.451, "g": 0.984, "b": 0.624 } }], "strokes": [{ "type": "SOLID", "color": { "r": 1, "g": 1, "b": 1 } }] },
+            { "id": "20:2", "name": "State=Hold", "type": "COMPONENT", "absoluteBoundingBox": { "x": 100, "y": 0, "width": 100, "height": 40 }, "styles": { "fill": "S:fill2" }, "fills": [{ "type": "SOLID", "color": { "r": 0.5, "g": 0.5, "b": 0.5 }, "opacity": 0.5 }] }
+          ] }
+        ]
+      },
+      { "id": "0:2", "name": "Empty page", "type": "CANVAS", "children": [] },
+      { "id": "0:3", "name": "Città", "type": "CANVAS" }
+    ]
+  }
+}

@@ -1,0 +1,485 @@
+[
+  {
+    "name": "read_outline",
+    "description": "Start here. Pages, sections and screens (top-level frames) of a file with ids, names and sizes; screen contents are not expanded. Cheap: text only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Figma file URL or key"
+        },
+        "page": {
+          "description": "Only this page (name or id)",
+          "type": "string"
+        },
+        "offset": {
+          "description": "From a [more: …] footer",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "file"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "read_frame_text",
+    "description": "Visible text of screens or any nodes, in reading order, joined by \" · \". The cheapest way to know what a screen shows: prefer it to renders. Header/footer text repeated across 3+ screens is printed once.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Figma file URL or key"
+        },
+        "ids": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Node ids (80:5478 or 80-5478) or node URLs"
+        },
+        "offset": {
+          "description": "From a [more: …] footer",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "file",
+        "ids"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "read_search",
+    "description": "Find screens by text or layer name (case and accent insensitive). Returns matches grouped by screen with ids, to read next with read_frame_text.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Figma file URL or key"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1
+        },
+        "limit": {
+          "description": "Max matches (default 50)",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "offset": {
+          "description": "From a [more: …] footer",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "file",
+        "query"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "read_comments",
+    "description": "Comment threads of a file, newest first, each with the screen it is pinned to. Filter by node ids to get only comments on those nodes or inside them.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Figma file URL or key"
+        },
+        "ids": {
+          "description": "Only comments on these nodes or their children",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "resolved": {
+          "description": "Include resolved threads (default false)",
+          "type": "boolean"
+        },
+        "offset": {
+          "description": "From a [more: …] footer",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "file"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "read_structure",
+    "description": "Layer tree of a node for implementing it: one line per layer with size, auto layout, fills, strokes, radius, text style and component. Hidden layers skipped. Bounded by depth and node count.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Figma file URL or key"
+        },
+        "id": {
+          "type": "string",
+          "description": "Node id or node URL"
+        },
+        "depth": {
+          "description": "Levels below the node (default 4)",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "maxNodes": {
+          "description": "Stop after this many lines (default 150)",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "offset": {
+          "description": "From a [more: …] footer",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "file",
+        "id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "read_styles",
+    "description": "The file's design tokens: local variables per collection with a value per mode (needs the kit bridge plugin in the file), Figma styles (colors, text, effects, grids) with their values, and its components and component sets with keys.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Figma file URL or key"
+        },
+        "offset": {
+          "description": "From a [more: …] footer",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "file"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "read_render",
+    "description": "Picture of one node. Costly: an image stays in context for the rest of the conversation (~1.4K tokens at 1024px). Use only for layout questions text cannot answer; render the smallest child that shows it, not whole screens. Live (edits show at once) when the kit bridge plugin runs in the file.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Figma file URL or key"
+        },
+        "id": {
+          "type": "string",
+          "description": "Node id or node URL"
+        },
+        "maxEdge": {
+          "description": "Longest side in pixels (default 1024)",
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 2048
+        },
+        "format": {
+          "description": "png (default) for UI, jpg for photos",
+          "type": "string",
+          "enum": [
+            "png",
+            "jpg"
+          ]
+        }
+      },
+      "required": [
+        "file",
+        "id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "read_bridge",
+    "description": "Status of the kit bridge plugin, which editing needs: the files open in Figma with the plugin running, their current page, the selected nodes (ids to read or edit \"what I selected\"), and the round trip time.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "write_props",
+    "description": "Change texts and properties of existing nodes, several in one call (one undo step). Answers with the changed nodes only. Needs the kit bridge plugin running in that file (read_bridge).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Figma file URL or key"
+        },
+        "edits": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "props": {
+                "type": "object",
+                "description": "Any of: name, visible, locked, x, y, width, height, rotation, opacity, text, fontSize, fontName {family,style}, textAlignHorizontal, textAutoResize, lineHeight, letterSpacing, textCase, textRanges ([{text (each occurrence; first: true for one) or start/end, fontName, fontSize, fills, textDecoration, textCase, letterSpacing, hyperlink}] for mixed styles), fills/strokes (hex \"#RRGGBB[AA]\" or Figma paints, gradients included), image (file path or URL, or {src, scaleMode: FILL|FIT|CROP|TILE}; PNG/JPEG/GIF), strokeWeight, strokeAlign, cornerRadius, effects ([{type: drop|inner|glow|blur|background-blur, color, x, y, radius, spread}]), fillStyle/strokeStyle/textStyle/effectStyle (style name), layoutMode, itemSpacing, padding (n or [t,r,b,l]), primaryAxisAlignItems, counterAxisAlignItems, layoutSizingHorizontal/Vertical, layoutWrap, layoutGrow, layoutPositioning, clipsContent, constraints, arcData, componentProperties, component (true: turn the node into a component), select (true: select it and bring it into view), parent (node id), index. width/height stay fixed under auto layout unless a sizing mode is given"
+              }
+            },
+            "required": [
+              "id",
+              "props"
+            ]
+          }
+        }
+      },
+      "required": [
+        "file",
+        "edits"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "write_create",
+    "description": "Create nodes under a parent (default: the current page): FRAME, SECTION, RECTANGLE, ELLIPSE, TEXT, COMPONENT, COMPONENT_SET (its children are COMPONENT variants named \"Prop=Value, Other=Value\"), or INSTANCE of a component (componentKey from read_styles, or componentId). Nest `children` to build a whole tree in one call. Needs the kit bridge plugin running in that file (read_bridge).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Figma file URL or key"
+        },
+        "parent": {
+          "description": "Parent node id",
+          "type": "string"
+        },
+        "nodes": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema0"
+          }
+        }
+      },
+      "required": [
+        "file",
+        "nodes"
+      ],
+      "definitions": {
+        "__schema0": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "FRAME",
+                "SECTION",
+                "RECTANGLE",
+                "ELLIPSE",
+                "TEXT",
+                "INSTANCE",
+                "COMPONENT",
+                "COMPONENT_SET"
+              ]
+            },
+            "componentKey": {
+              "type": "string"
+            },
+            "componentId": {
+              "type": "string"
+            },
+            "props": {
+              "type": "object",
+              "description": "Any of: name, visible, locked, x, y, width, height, rotation, opacity, text, fontSize, fontName {family,style}, textAlignHorizontal, textAutoResize, lineHeight, letterSpacing, textCase, textRanges ([{text (each occurrence; first: true for one) or start/end, fontName, fontSize, fills, textDecoration, textCase, letterSpacing, hyperlink}] for mixed styles), fills/strokes (hex \"#RRGGBB[AA]\" or Figma paints, gradients included), image (file path or URL, or {src, scaleMode: FILL|FIT|CROP|TILE}; PNG/JPEG/GIF), strokeWeight, strokeAlign, cornerRadius, effects ([{type: drop|inner|glow|blur|background-blur, color, x, y, radius, spread}]), fillStyle/strokeStyle/textStyle/effectStyle (style name), layoutMode, itemSpacing, padding (n or [t,r,b,l]), primaryAxisAlignItems, counterAxisAlignItems, layoutSizingHorizontal/Vertical, layoutWrap, layoutGrow, layoutPositioning, clipsContent, constraints, arcData, componentProperties, component (true: turn the node into a component), select (true: select it and bring it into view), parent (node id), index. width/height stay fixed under auto layout unless a sizing mode is given"
+            },
+            "children": {
+              "description": "Nodes created inside this one",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/__schema0"
+              }
+            }
+          },
+          "required": [
+            "type"
+          ]
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "write_comment",
+    "description": "Post a comment on a file, pinned to a node, or reply to a thread. Works without the plugin. Needs the file_comments:write token scope.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Figma file URL or key"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "node": {
+          "description": "Node id or URL to pin the comment to",
+          "type": "string"
+        },
+        "replyTo": {
+          "description": "Comment id (#123 in read_comments) to reply to",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "message"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "delete_nodes",
+    "description": "Delete nodes (one undo step in Figma). Needs the kit bridge plugin running in that file (read_bridge).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Figma file URL or key"
+        },
+        "ids": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "file",
+        "ids"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "exec_run",
+    "description": "Run JavaScript in the plugin with the full Figma Plugin API (`figma`), for what the other tools cannot do. The body of an async function: `return` a small JSON-serializable value, not nodes. Keep each call small (a few hundred nodes); build big designs in several calls. Needs the kit bridge plugin running in that file (read_bridge).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Figma file URL or key"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "file",
+        "code"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "auth_login",
+    "description": "Sign in to Figma in the browser: opens Figma's sign-in page and answers once the user is back (or with the link, if they are not). Call it when a tool says the user is not signed in or the sign-in expired.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "force": {
+          "description": "Sign in again even when signed in, e.g. to switch account",
+          "type": "boolean"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  }
+]

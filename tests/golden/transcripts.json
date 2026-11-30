@@ -1,0 +1,2386 @@
+[
+  {
+    "name": "outline: whole file, one page by name or id, a missing page, a bad key",
+    "steps": [
+      {
+        "call": "read_outline",
+        "args": {
+          "file": "https://www.figma.com/design/Uf0Jb2M1xIqob6m37jDSrH/Sample?node-id=0-1"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\nPAGE 0:1 \"WebApp\"\n  SECTION 1:1 \"Review 2\"\n    FRAME 2:1 \"1. Home\" 1600×1200\n    FRAME 3:1 \"2. Gruppi\" 1600×1200\n    FRAME 4:1 \"3. Atleti\" 1600×1200\n  (+1 loose layers: shapes, text, images)"
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_outline",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "page": "webapp"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\nPAGE 0:1 \"WebApp\"\n  SECTION 1:1 \"Review 2\"\n    FRAME 2:1 \"1. Home\" 1600×1200\n    FRAME 3:1 \"2. Gruppi\" 1600×1200\n    FRAME 4:1 \"3. Atleti\" 1600×1200\n  (+1 loose layers: shapes, text, images)"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_outline",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "page": "0:1"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\nPAGE 0:1 \"WebApp\"\n  SECTION 1:1 \"Review 2\"\n    FRAME 2:1 \"1. Home\" 1600×1200\n    FRAME 3:1 \"2. Gruppi\" 1600×1200\n    FRAME 4:1 \"3. Atleti\" 1600×1200\n  (+1 loose layers: shapes, text, images)"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_outline",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "page": "Mobile"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\nNo page \"Mobile\". Pages: 0:1 \"WebApp\""
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_outline",
+        "args": {
+          "file": "not a url"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Not a Figma file URL or key: not a url"
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_outline",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "offset": 3
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "    FRAME 2:1 \"1. Home\" 1600×1200\n    FRAME 3:1 \"2. Gruppi\" 1600×1200\n    FRAME 4:1 \"3. Atleti\" 1600×1200\n  (+1 loose layers: shapes, text, images)"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "outline: a file that cannot be loaded",
+    "routes": {
+      "/v1/files/Uf0Jb2M1xIqob6m37jDSrH": {
+        "$error": "denied"
+      }
+    },
+    "steps": [
+      {
+        "call": "read_outline",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Could not load file Uf0Jb2M1xIqob6m37jDSrH\nstatus: 500\nmessage: denied"
+            }
+          ],
+          "isError": true
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH"
+        ],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "outline: meta and file missing",
+    "routes": {
+      "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta": null,
+      "/v1/files/Uf0Jb2M1xIqob6m37jDSrH": null
+    },
+    "steps": [
+      {
+        "call": "read_outline",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Could not load file Uf0Jb2M1xIqob6m37jDSrH\nstatus: 404\nmessage: Not found"
+            }
+          ],
+          "isError": true
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH"
+        ],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "frame text: several screens, shared text, unknown ids, any node",
+    "steps": [
+      {
+        "call": "read_frame_text",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "2-1",
+            "3:1",
+            "4:1",
+            "99:9",
+            "Home"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n! no node 99:9 in \"Sample App\"\n! not a node id: Home\nShared by most screens, left out below: Contattaci\n## 2:1 FRAME \"1. Home\" — WebApp › Review 2\nProssimi allenamenti · Società · Calendario · Apri\n## 3:1 FRAME \"2. Gruppi\" — WebApp › Review 2\nGruppi\n## 4:1 FRAME \"3. Atleti\" — WebApp › Review 2\nAtleti"
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_frame_text",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "2:1",
+            "3:1"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n## 2:1 FRAME \"1. Home\" — WebApp › Review 2\nProssimi allenamenti · Società · Calendario · Apri · Contattaci\n## 3:1 FRAME \"2. Gruppi\" — WebApp › Review 2\nGruppi · Contattaci"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_frame_text",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "https://www.figma.com/design/Uf0Jb2M1xIqob6m37jDSrH/X?node-id=2-5&t=abc",
+            "2:5"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n## 2:5 FRAME \"Card\" — WebApp › Review 2\nCalendario · Apri"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_frame_text",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "1:1"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n## 1:1 SECTION \"Review 2\" — WebApp\nProssimi allenamenti · Gruppi · Atleti · Società · Calendario · Apri · Contattaci"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_frame_text",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "3:1",
+            "2:4"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n## 3:1 FRAME \"2. Gruppi\" — WebApp › Review 2\nGruppi · Contattaci\n## 2:4 TEXT \"Segreto\" — WebApp › Review 2\n(no own text)"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "search: accents and case, layer names, hidden layers, limits",
+    "steps": [
+      {
+        "call": "read_search",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "query": "SOCIETA"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n## 2:1 FRAME \"1. Home\" — WebApp › Review 2\n- TEXT 2:3 \"Società\""
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_search",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "query": "segreto"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\nNo text or layer name contains \"segreto\"."
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_search",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "query": "card"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n## 2:1 FRAME \"1. Home\" — WebApp › Review 2\n- FRAME 2:5 named \"Card\""
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_search",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "query": "contattaci",
+          "limit": 2
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n## 4:1 FRAME \"3. Atleti\" — WebApp › Review 2\n- TEXT 4:1:f \"Contattaci\"\n## 3:1 FRAME \"2. Gruppi\" — WebApp › Review 2\n- TEXT 3:1:f \"Contattaci\"\n[1 more matches not shown; raise limit or narrow the query]"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_search",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "query": "nota"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n## 5:1 TEXT \"Nota\" — WebApp\n- TEXT 5:1 \"Nota del designer\""
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_search",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "query": " review "
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n## (page level)\n- SECTION 1:1 named \"Review 2\""
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "comments: threads inside screens, resolved threads, canvas comments",
+    "routes": {
+      "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/comments": {
+        "comments": [
+          {
+            "id": "1",
+            "message": "Manca durata",
+            "created_at": "2026-10-14T10:00:00Z",
+            "user": {
+              "handle": "Lorenzo"
+            },
+            "client_meta": {
+              "node_id": "2:6"
+            }
+          },
+          {
+            "id": "2",
+            "message": "Ok",
+            "created_at": "2026-10-15T10:00:00Z",
+            "parent_id": "1",
+            "user": {
+              "handle": "Ada"
+            }
+          },
+          {
+            "id": "5",
+            "message": "Prima   risposta\n su due righe",
+            "created_at": "2026-10-14T12:00:00Z",
+            "parent_id": "1"
+          },
+          {
+            "id": "3",
+            "message": "Altro",
+            "created_at": "2026-10-16T10:00:00Z",
+            "client_meta": {
+              "node_id": "3:2"
+            }
+          },
+          {
+            "id": "4",
+            "message": "Chiuso",
+            "created_at": "2026-10-17T10:00:00Z",
+            "resolved_at": "2026-10-18",
+            "client_meta": {
+              "node_id": "2:2"
+            }
+          },
+          {
+            "id": "6",
+            "message": "Sul canvas",
+            "created_at": "2026-10-13T10:00:00Z",
+            "user": {
+              "handle": "Bea"
+            },
+            "client_meta": null
+          },
+          {
+            "id": "7",
+            "message": "Su un nodo sparito",
+            "created_at": "2026-10-12T10:00:00Z",
+            "user": {
+              "handle": "Bea"
+            },
+            "client_meta": {
+              "node_id": "77:7"
+            }
+          },
+          {
+            "id": "8",
+            "message": "Sulla sezione",
+            "created_at": "2026-10-11T10:00:00Z",
+            "user": {
+              "handle": "Bea"
+            },
+            "client_meta": {
+              "node_id": "1:1"
+            }
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "call": "read_comments",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "2:1"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n[2:6 in 2:1 \"1. Home\"] Lorenzo 2026-10-14 (#1): Manca durata\n  ↳ ? 2026-10-14 (#5): Prima risposta su due righe\n  ↳ Ada 2026-10-15 (#2): Ok"
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/comments"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_comments",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n[3:2 in 3:1 \"2. Gruppi\"] ? 2026-10-16 (#3): Altro\n[2:6 in 2:1 \"1. Home\"] Lorenzo 2026-10-14 (#1): Manca durata\n  ↳ ? 2026-10-14 (#5): Prima risposta su due righe\n  ↳ Ada 2026-10-15 (#2): Ok\n[canvas] Bea 2026-10-13 (#6): Sul canvas\n[77:7] Bea 2026-10-12 (#7): Su un nodo sparito\n[1:1 in 1:1 \"Review 2\"] Bea 2026-10-11 (#8): Sulla sezione"
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/comments"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_comments",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "resolved": true,
+          "ids": [
+            "2:1",
+            "nope",
+            "88:8"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n! not a node id: nope\n! no node 88:8 in \"Sample App\"\n[2:2 in 2:1 \"1. Home\"] ? 2026-10-17 (#4): Chiuso (resolved)\n[2:6 in 2:1 \"1. Home\"] Lorenzo 2026-10-14 (#1): Manca durata\n  ↳ ? 2026-10-14 (#5): Prima risposta su due righe\n  ↳ Ada 2026-10-15 (#2): Ok"
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/comments"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_comments",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "4:1"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\nNo comments."
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/comments"
+        ],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "comments: the comments request fails",
+    "routes": {
+      "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/comments": {
+        "$error": "rate limited"
+      }
+    },
+    "steps": [
+      {
+        "call": "read_comments",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Could not read comments\nstatus: 500\nmessage: rate limited"
+            }
+          ],
+          "isError": true
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/comments"
+        ],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "structure: depth and node limits, bad ids, every layer kind",
+    "steps": [
+      {
+        "call": "read_structure",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "2:5",
+          "depth": 1
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\nin WebApp › Review 2\nFRAME 2:5 \"Card\" · 400×300 · auto-col gap 8 pad 16 · fill Brand/Primary\n  TEXT 2:6 \"Calendario\" · 100×20 · text \"Calendario\" \n  INSTANCE 2:7 \"Button\" · component \"Button\"\n    (+1 children; read_structure on 2:7 for more)"
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_structure",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "2:1",
+          "maxNodes": 2
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\nin WebApp › Review 2\nFRAME 2:1 \"1. Home\" · 1600×1200\n  TEXT 2:2 \"Prossimi allenamenti\" · 100×20 · text \"Prossimi allenamenti\" \n[3 more layers not shown; raise maxNodes or read a child]"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_structure",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "2:1"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\nin WebApp › Review 2\nFRAME 2:1 \"1. Home\" · 1600×1200\n  TEXT 2:2 \"Prossimi allenamenti\" · 100×20 · text \"Prossimi allenamenti\" \n  TEXT 2:3 \"Società\" · 100×20 · text \"Società\" \n  FRAME 2:5 \"Card\" · 400×300 · auto-col gap 8 pad 16 · fill Brand/Primary\n    TEXT 2:6 \"Calendario\" · 100×20 · text \"Calendario\" \n    INSTANCE 2:7 \"Button\" · component \"Button\"\n      TEXT 2:8 \"Apri\" · 100×20 · text \"Apri\" \n  TEXT 2:1:f \"Contattaci\" · 100×20 · text \"Contattaci\" "
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_structure",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "0:1",
+          "depth": 12
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\nin document\nCANVAS 0:1 \"WebApp\"\n  SECTION 1:1 \"Review 2\"\n    FRAME 2:1 \"1. Home\" · 1600×1200\n      TEXT 2:2 \"Prossimi allenamenti\" · 100×20 · text \"Prossimi allenamenti\" \n      TEXT 2:3 \"Società\" · 100×20 · text \"Società\" \n      FRAME 2:5 \"Card\" · 400×300 · auto-col gap 8 pad 16 · fill Brand/Primary\n        TEXT 2:6 \"Calendario\" · 100×20 · text \"Calendario\" \n        INSTANCE 2:7 \"Button\" · component \"Button\"\n          TEXT 2:8 \"Apri\" · 100×20 · text \"Apri\" \n      TEXT 2:1:f \"Contattaci\" · 100×20 · text \"Contattaci\" \n    FRAME 3:1 \"2. Gruppi\" · 1600×1200\n      TEXT 3:2 \"Gruppi\" · 100×20 · text \"Gruppi\" \n      TEXT 3:1:f \"Contattaci\" · 100×20 · text \"Contattaci\" \n    FRAME 4:1 \"3. Atleti\" · 1600×1200\n      TEXT 4:2 \"Atleti\" · 100×20 · text \"Atleti\" \n      TEXT 4:1:f \"Contattaci\" · 100×20 · text \"Contattaci\" \n  TEXT 5:1 \"Nota\" · text \"Nota del designer\" "
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_structure",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "99:9"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n! no node 99:9 in \"Sample App\""
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_structure",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "Home"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n! not a node id: Home"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_structure",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "2:1",
+          "maxNodes": 3,
+          "offset": 1
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "in WebApp › Review 2\nFRAME 2:1 \"1. Home\" · 1600×1200\n  TEXT 2:2 \"Prossimi allenamenti\" · 100×20 · text \"Prossimi allenamenti\" \n  TEXT 2:3 \"Società\" · 100×20 · text \"Società\" \n[2 more layers not shown; raise maxNodes or read a child]"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "structure and styles: a richer file",
+    "file": "rich",
+    "routes": {
+      "/v1/images/Uf0Jb2M1xIqob6m37jDSrH": {
+        "images": {
+          "10:9": "https://img/9.png",
+          "10:14": "https://img/14.png"
+        }
+      }
+    },
+    "steps": [
+      {
+        "call": "read_structure",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "10:1"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Rich File · key Uf0Jb2M1xIqob6m37jDSrH · version r1 · modified 2026-11-02T09:15:00Z\nin Design\nFRAME 10:1 \"Checkout screen\" · 376×812 · auto-col gap 12.5 pad 24,16,24,16 space_between/center · fill #1A334D+gradient_linear · r4.5 · opacity 0.13 · effect Shadow/Card\n  FRAME 10:2 \"Row\" · 343×48 · auto-row gap 0 pad 0 · size fill/hug · fill brand-accent · stroke #00000080/1.5\n    TEXT 10:3 \"Price\" · 80×20 · fill #000000CC · text \"€ 12,50 totale incl.\" Text 10\n    TEXT 10:4 \"Label\" · 80×20 · fill Ébène · text \"Totale\" Text 2\n    INSTANCE 10:5 \"Icon\" · 24×24 · component \"Icon\"\n    INSTANCE 10:6 \"Ghost\" · 24×24\n  FRAME 10:7 \"Grid\" · 343×200 · auto-grid gap 0 pad 0\n    TEXT 10:8 \"Long\" · 300×100 · text \"Questo è un testo molto lungo che serve a verificare che la riga venga accorciata correttamente dopo centoventi caratte…\" \n    TEXT 10:11 \"Same row\" · 30×10 · text \"Riga stessa\" \n    TEXT 10:12 \"Empty\" · 30×10 · text \"\" \n    TEXT 10:13 \"Total\" · 30×10 · text \"Totale\" \n  RECTANGLE 10:14 \"Half\" · 1×3"
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_styles",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Rich File · key Uf0Jb2M1xIqob6m37jDSrH · version r1 · modified 2026-11-02T09:15:00Z\nVariables: not read (run the kit bridge plugin in this file to include them).\nEFFECT \"Shadow/Card\" drop_shadow 6+layer_blur\nFILL \"brand-accent\" #FF8000\nFILL \"brand/primary\" #73FB9F — Main brand color\nFILL \"Brand/Secondary\" #80808080\nFILL \"Ébène\" #333333\nFILL \"Old\" (unused in this file)\nGRID \"Grid 12\" grid\nTEXT \"Text 10\" Inter 14/22 w600\nTEXT \"Text 2\" Inter 14/auto w?\nCOMPONENT_SET 20:0 \"Pill\" key cs-pill: State=Go | State=Hold\nCOMPONENT 21:1 \"Icon\" key c-icon\nCOMPONENT 22:1 \"Orphan\" key c-orphan"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_outline",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Rich File · key Uf0Jb2M1xIqob6m37jDSrH · version r1 · modified 2026-11-02T09:15:00Z\nPAGE 0:1 \"Design\"\n  FRAME 10:1 \"Checkout screen\" 376×812\n  FRAME 10:9 \"Wide strip\" 16384×1000\n  SECTION 11:1 \"Sezione vuota\"\n    SECTION 11:2 \"Nested section\"\n      COMPONENT 11:3 \"Inner screen\" 10×10\n    GROUP 11:5 \"Hidden group\"  hidden\n    (+1 loose layers: shapes, text, images)\n  COMPONENT_SET 20:0 \"Pill\" 200×40\nPAGE 0:2 \"Empty page\"\nPAGE 0:3 \"Città\""
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_frame_text",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "10:1"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Rich File · key Uf0Jb2M1xIqob6m37jDSrH · version r1 · modified 2026-11-02T09:15:00Z\n## 10:1 FRAME \"Checkout screen\" — Design\nTotale · € 12,50 totale incl. · Questo è un testo molto lungo che serve a verificare che la riga venga accorciata correttamente dopo centoventi caratteri, e poi continua ancora per superare anche il limite di trecento caratteri che vale per il testo letto dagli schermi, così da controllare il taglio con i puntini finali nel punto… · Riga stessa"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_search",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "query": "e"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Rich File · key Uf0Jb2M1xIqob6m37jDSrH · version r1 · modified 2026-11-02T09:15:00Z\n## (page level)\n- CANVAS 0:2 named \"Empty page\"\n- CANVAS 0:1 named \"Design\"\n- SECTION 11:1 named \"Sezione vuota\"\n- SECTION 11:2 named \"Nested section\"\n## 20:0 COMPONENT_SET \"Pill\" — Design\n- COMPONENT 20:2 named \"State=Hold\"\n- COMPONENT 20:1 named \"State=Go\"\n## 11:4 VECTOR \"Loose vector\" — Design › Sezione vuota\n- VECTOR 11:4 named \"Loose vector\"\n## 11:3 COMPONENT \"Inner screen\" — Design › Sezione vuota › Nested section\n- COMPONENT 11:3 named \"Inner screen\"\n## 10:9 FRAME \"Wide strip\" — Design\n- FRAME 10:9 named \"Wide strip\"\n## 10:1 FRAME \"Checkout screen\" — Design\n- FRAME 10:1 named \"Checkout screen\"\n- TEXT 10:13 \"Totale\"\n- TEXT 10:12 named \"Empty\"\n- TEXT 10:11 \"Riga stessa\"\n- TEXT 10:8 \"Questo è un testo molto lungo che serve a verificare che la riga venga accorciata correttamente dopo centoventi caratte…\"\n- TEXT 10:4 \"Totale\"\n- TEXT 10:3 \"€ 12,50 totale incl.\""
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_render",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "10:9",
+          "maxEdge": 1024
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "10:9 \"Wide strip\" 1024×63 png, ~87 tokens"
+            },
+            {
+              "type": "image",
+              "data": "UE5HREFUQQ==",
+              "mimeType": "image/png"
+            }
+          ]
+        },
+        "http": [
+          "/v1/images/Uf0Jb2M1xIqob6m37jDSrH?ids=10%3A9&scale=0.063&format=png",
+          "https://img/9.png"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_render",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "10:14"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "10:14 \"Half\" 1×5 png, ~1 tokens"
+            },
+            {
+              "type": "image",
+              "data": "UE5HREFUQQ==",
+              "mimeType": "image/png"
+            }
+          ]
+        },
+        "http": [
+          "/v1/images/Uf0Jb2M1xIqob6m37jDSrH?ids=10%3A14&scale=2.000&format=png",
+          "https://img/14.png"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_outline",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "page": "CITTA"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Rich File · key Uf0Jb2M1xIqob6m37jDSrH · version r1 · modified 2026-11-02T09:15:00Z\nPAGE 0:3 \"Città\""
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_outline",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "page": "Empty page"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Rich File · key Uf0Jb2M1xIqob6m37jDSrH · version r1 · modified 2026-11-02T09:15:00Z\nPAGE 0:2 \"Empty page\""
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_comments",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Could not read comments\nstatus: 404\nmessage: Not found"
+            }
+          ],
+          "isError": true
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/comments"
+        ],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "styles: without the plugin",
+    "steps": [
+      {
+        "call": "read_styles",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\nVariables: not read (run the kit bridge plugin in this file to include them).\nFILL \"Brand/Primary\" #FFFFFF\nCOMPONENT 9:1 \"Button\" key ck"
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH"
+        ],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "render: scaled through the REST API, then served from the cache",
+    "routes": {
+      "/v1/images/Uf0Jb2M1xIqob6m37jDSrH": {
+        "images": {
+          "2:1": "https://img/1.png",
+          "2:2": null,
+          "2:5": "https://img/5.jpg"
+        }
+      }
+    },
+    "steps": [
+      {
+        "call": "read_render",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "2:1",
+          "maxEdge": 800
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "2:1 \"1. Home\" 800×600 png, ~640 tokens"
+            },
+            {
+              "type": "image",
+              "data": "UE5HREFUQQ==",
+              "mimeType": "image/png"
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH",
+          "/v1/images/Uf0Jb2M1xIqob6m37jDSrH?ids=2%3A1&scale=0.500&format=png",
+          "https://img/1.png"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_render",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "2:1",
+          "maxEdge": 800
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "2:1 \"1. Home\" 800×600 png, ~640 tokens"
+            },
+            {
+              "type": "image",
+              "data": "UE5HREFUQQ==",
+              "mimeType": "image/png"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_render",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "2-5",
+          "format": "jpg"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "2:5 \"Card\" 800×600 jpg, ~640 tokens"
+            },
+            {
+              "type": "image",
+              "data": "UE5HREFUQQ==",
+              "mimeType": "image/jpeg"
+            }
+          ]
+        },
+        "http": [
+          "/v1/images/Uf0Jb2M1xIqob6m37jDSrH?ids=2%3A5&scale=2.000&format=jpg",
+          "https://img/5.jpg"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_render",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "2:5",
+          "maxEdge": 64
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "2:5 \"Card\" 64×48 png, ~5 tokens"
+            },
+            {
+              "type": "image",
+              "data": "UE5HREFUQQ==",
+              "mimeType": "image/png"
+            }
+          ]
+        },
+        "http": [
+          "/v1/images/Uf0Jb2M1xIqob6m37jDSrH?ids=2%3A5&scale=0.160&format=png",
+          "https://img/5.jpg"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_render",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "2:2"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Figma returned no image for 2:2 (empty or invisible node)"
+            }
+          ],
+          "isError": true
+        },
+        "http": [
+          "/v1/images/Uf0Jb2M1xIqob6m37jDSrH?ids=2%3A2&scale=2.000&format=png"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_render",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "5:1"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Node 5:1 has no size to render"
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_render",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "99:9"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "no node 99:9 in \"Sample App\""
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_render",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "2:6",
+          "maxEdge": 2048
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Figma returned no image for 2:6 (empty or invisible node)"
+            }
+          ],
+          "isError": true
+        },
+        "http": [
+          "/v1/images/Uf0Jb2M1xIqob6m37jDSrH?ids=2%3A6&scale=2.000&format=png"
+        ],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "render: the image API fails",
+    "routes": {
+      "/v1/images/Uf0Jb2M1xIqob6m37jDSrH": {
+        "$error": "render timeout"
+      }
+    },
+    "steps": [
+      {
+        "call": "read_render",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "2:1"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Could not render 2:1\nstatus: 500\nmessage: render timeout"
+            }
+          ],
+          "isError": true
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH",
+          "/v1/images/Uf0Jb2M1xIqob6m37jDSrH?ids=2%3A1&scale=0.640&format=png"
+        ],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "bridge: no plugin connected",
+    "steps": [
+      {
+        "call": "read_bridge",
+        "args": {},
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Bridge not listening: not started."
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "write_props",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "edits": [
+            {
+              "id": "2:3",
+              "props": {
+                "text": "x"
+              }
+            }
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Bridge not listening: not started"
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "exec_run",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "code": "return 1"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Bridge not listening: not started"
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "delete_nodes",
+        "args": {
+          "file": "bad key!",
+          "ids": [
+            "2:3"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Not a Figma file URL or key: bad key!"
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "plugin in the file: edits, creates, deletes, exec, live render, variables, selection",
+    "plugin": {
+      "fileKey": "Uf0Jb2M1xIqob6m37jDSrH",
+      "fileName": "Sample App",
+      "protocol": 3
+    },
+    "steps": [
+      {
+        "call": "read_bridge",
+        "args": {},
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Bridge listening on port 47390.\n- \"Sample App\" key Uf0Jb2M1xIqob6m37jDSrH · page 0:1 \"WebApp\" · 3 selected · user Ada · plugin 0.1.0 · 0 ms\n  · selected 2:5 FRAME \"Card\" 400×300\n  · (+2 more selected)"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "write_props",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "edits": [
+            {
+              "id": "2-3",
+              "props": {
+                "text": "Gruppi"
+              }
+            },
+            {
+              "id": "9:9",
+              "props": {}
+            }
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "1 node(s) changed in \"Sample App\" (one undo step):\n- 2:3 TEXT \"Società\"\n! 9:9: no node 9:9"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": [
+          {
+            "method": "props",
+            "params": {
+              "edits": [
+                {
+                  "id": "2:3",
+                  "props": {
+                    "text": "Gruppi"
+                  }
+                },
+                {
+                  "id": "9:9",
+                  "props": {}
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "call": "write_create",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "nodes": [
+            {
+              "type": "FRAME",
+              "props": {
+                "name": "Card"
+              },
+              "children": [
+                {
+                  "type": "TEXT",
+                  "props": {
+                    "text": "Title"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "2 node(s) created in \"Sample App\" (one undo step):\n- 5:1 FRAME \"Card\"\n  - 5:2 TEXT \"Title\""
+            }
+          ]
+        },
+        "http": [],
+        "plugin": [
+          {
+            "method": "create",
+            "params": {
+              "nodes": [
+                {
+                  "type": "FRAME",
+                  "props": {
+                    "name": "Card"
+                  },
+                  "children": [
+                    {
+                      "type": "TEXT",
+                      "props": {
+                        "text": "Title"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "call": "write_create",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "parent": "2-1",
+          "nodes": [
+            {
+              "type": "INSTANCE",
+              "componentKey": "ck"
+            },
+            {
+              "type": "COMPONENT_SET",
+              "children": [
+                {
+                  "type": "COMPONENT",
+                  "props": {
+                    "name": "State=Go"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "2 node(s) created in \"Sample App\" (one undo step):\n- 5:1 FRAME \"Card\"\n  - 5:2 TEXT \"Title\""
+            }
+          ]
+        },
+        "http": [],
+        "plugin": [
+          {
+            "method": "create",
+            "params": {
+              "parent": "2:1",
+              "nodes": [
+                {
+                  "type": "INSTANCE",
+                  "componentKey": "ck"
+                },
+                {
+                  "type": "COMPONENT_SET",
+                  "children": [
+                    {
+                      "type": "COMPONENT",
+                      "props": {
+                        "name": "State=Go"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "call": "delete_nodes",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "9:9"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "0 node(s) deleted in \"Sample App\" (one undo step):\n! 9:9: no node 9:9"
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": [
+          {
+            "method": "delete",
+            "params": {
+              "ids": [
+                "9:9"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "call": "exec_run",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "code": "return boom"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Plugin error: boom is not defined"
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": [
+          {
+            "method": "exec",
+            "params": {
+              "code": "return boom"
+            }
+          }
+        ]
+      },
+      {
+        "call": "exec_run",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "code": "return {ok: 1}"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"ok\":1,\"list\":[1.5,\"two\",null]}"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": [
+          {
+            "method": "exec",
+            "params": {
+              "code": "return {ok: 1}"
+            }
+          }
+        ]
+      },
+      {
+        "call": "exec_run",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "code": "return 'big'"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… [25002 chars; return less]"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": [
+          {
+            "method": "exec",
+            "params": {
+              "code": "return 'big'"
+            }
+          }
+        ]
+      },
+      {
+        "call": "exec_run",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "code": "return"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "null"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": [
+          {
+            "method": "exec",
+            "params": {
+              "code": "return"
+            }
+          }
+        ]
+      },
+      {
+        "call": "read_render",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "2-1",
+          "maxEdge": 400
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "2:1 \"Card\" 400×300 png (live), ~160 tokens"
+            },
+            {
+              "type": "image",
+              "data": "TElWRQ==",
+              "mimeType": "image/png"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": [
+          {
+            "method": "render",
+            "params": {
+              "id": "2:1",
+              "maxEdge": 400,
+              "format": "png"
+            }
+          }
+        ]
+      },
+      {
+        "call": "read_render",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "Home"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "not a node id: Home"
+            }
+          ],
+          "isError": true
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_render",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "7:7",
+          "format": "jpg"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Plugin error: no node 7:7"
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": [
+          {
+            "method": "render",
+            "params": {
+              "id": "7:7",
+              "maxEdge": 1024,
+              "format": "jpg"
+            }
+          }
+        ]
+      },
+      {
+        "call": "read_styles",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\nVARIABLES \"Theme\" modes: Light | Dark\n  COLOR \"brand\" #73FB9F | #31D8F5\nFILL \"Brand/Primary\" #FFFFFF\nCOMPONENT 9:1 \"Button\" key ck"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": [
+          {
+            "method": "variables",
+            "params": {}
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "plugin in the file: a stale snapshot after an edit, until the API catches up",
+    "plugin": {
+      "fileKey": "Uf0Jb2M1xIqob6m37jDSrH",
+      "fileName": "Sample App",
+      "protocol": 3
+    },
+    "steps": [
+      {
+        "call": "read_frame_text",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "2:1"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n## 2:1 FRAME \"1. Home\" — WebApp › Review 2\nProssimi allenamenti · Società · Calendario · Apri · Contattaci"
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "write_props",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "edits": [
+            {
+              "id": "2:3",
+              "props": {
+                "text": "x"
+              }
+            }
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "1 node(s) changed in \"Sample App\" (one undo step):\n- 2:3 TEXT \"Società\"\n! 9:9: no node 9:9"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": [
+          {
+            "method": "props",
+            "params": {
+              "edits": [
+                {
+                  "id": "2:3",
+                  "props": {
+                    "text": "x"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "call": "read_frame_text",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "2:1"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n! Figma's API does not show your latest plugin edits yet; read again in a few seconds for them.\n## 2:1 FRAME \"1. Home\" — WebApp › Review 2\nProssimi allenamenti · Società · Calendario · Apri · Contattaci"
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_outline",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "page": "WebApp"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n! Figma's API does not show your latest plugin edits yet; read again in a few seconds for them.\nPAGE 0:1 \"WebApp\"\n  SECTION 1:1 \"Review 2\"\n    FRAME 2:1 \"1. Home\" 1600×1200\n    FRAME 3:1 \"2. Gruppi\" 1600×1200\n    FRAME 4:1 \"3. Atleti\" 1600×1200\n  (+1 loose layers: shapes, text, images)"
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta"
+        ],
+        "plugin": []
+      },
+      {
+        "routes": {
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta": {
+            "file": {
+              "name": "Sample App",
+              "version": "v2"
+            }
+          },
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH": {
+            "$file": "v2"
+          }
+        }
+      },
+      {
+        "call": "read_frame_text",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "2:1"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v2 · modified 2026-10-14T14:33:37Z\n## 2:1 FRAME \"1. Home\" — WebApp › Review 2\nProssimi allenamenti · Società · Calendario · Apri · Contattaci"
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_frame_text",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "2:1"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v2 · modified 2026-10-14T14:33:37Z\n## 2:1 FRAME \"1. Home\" — WebApp › Review 2\nProssimi allenamenti · Società · Calendario · Apri · Contattaci"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "plugin without a file key: matched by the file name",
+    "plugin": {
+      "fileKey": null,
+      "fileName": "Sample App",
+      "protocol": 3
+    },
+    "steps": [
+      {
+        "call": "read_bridge",
+        "args": {},
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Bridge listening on port 47390.\n- \"Sample App\" key (not available) · page 0:1 \"WebApp\" · 3 selected · user Ada · plugin 0.1.0 · 0 ms\n  · selected 2:5 FRAME \"Card\" 400×300\n  · (+2 more selected)"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "delete_nodes",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "2:3",
+            "2-4"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "2 node(s) deleted in \"Sample App\" (one undo step):\n- 2:3 TEXT \"Gone\"\n- 2:4 TEXT \"Gone\""
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH"
+        ],
+        "plugin": [
+          {
+            "method": "delete",
+            "params": {
+              "ids": [
+                "2:3",
+                "2:4"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "plugin in another file: nothing is sent",
+    "plugin": {
+      "fileKey": "OTHERKEY1234",
+      "fileName": "Other",
+      "protocol": 3
+    },
+    "steps": [
+      {
+        "call": "write_props",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "edits": [
+            {
+              "id": "2:3",
+              "props": {
+                "text": "x"
+              }
+            }
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "The kit bridge plugin is not running in file Uf0Jb2M1xIqob6m37jDSrH. Running in: \"Other\" (OTHERKEY1234). Run the plugin in that file."
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "read_styles",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\nVariables: not read (the kit bridge plugin is not running in this file).\nFILL \"Brand/Primary\" #FFFFFF\nCOMPONENT 9:1 \"Button\" key ck"
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "read_render",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "id": "2:1"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Could not render 2:1\nstatus: 404\nmessage: Not found"
+            }
+          ],
+          "isError": true
+        },
+        "http": [
+          "/v1/images/Uf0Jb2M1xIqob6m37jDSrH?ids=2%3A1&scale=0.640&format=png"
+        ],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "keyless plugin in a file with another name",
+    "plugin": {
+      "fileKey": null,
+      "fileName": "Other",
+      "protocol": 3
+    },
+    "steps": [
+      {
+        "call": "exec_run",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "code": "return 1"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "The kit bridge plugin is not running in file Uf0Jb2M1xIqob6m37jDSrH. Running in: \"Other\" (key not available). Run the plugin in that file."
+            }
+          ],
+          "isError": true
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH"
+        ],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "outdated plugin: refused with how to update it",
+    "plugin": {
+      "fileKey": "Uf0Jb2M1xIqob6m37jDSrH",
+      "fileName": "Sample App",
+      "protocol": null
+    },
+    "steps": [
+      {
+        "call": "read_bridge",
+        "args": {},
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Bridge listening on port 47390.\n- \"Sample App\" key Uf0Jb2M1xIqob6m37jDSrH · page 0:1 \"WebApp\" · 3 selected · user Ada · plugin 0.1.0 · 0 ms · OUTDATED: run `kit plugin`, then relaunch the plugin\n  · selected 2:5 FRAME \"Card\" 400×300\n  · (+2 more selected)"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "write_props",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "edits": [
+            {
+              "id": "2:3",
+              "props": {
+                "text": "x"
+              }
+            }
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "The kit bridge plugin in \"Sample App\" is outdated (protocol 1, kit needs 3). Run `kit plugin`, then close and relaunch the plugin in Figma."
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "images: local files are read and sent, bad ones stop the call",
+    "plugin": {
+      "fileKey": "Uf0Jb2M1xIqob6m37jDSrH",
+      "fileName": "Sample App",
+      "protocol": 3
+    },
+    "files": {
+      "logo.png": "iVBORw0KGgoH",
+      "photo.jpg": "/9j/4AAQ",
+      "anim.gif": "R0lGODlhAQ==",
+      "notes.txt": "aGVsbG8="
+    },
+    "steps": [
+      {
+        "call": "write_props",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "edits": [
+            {
+              "id": "2:3",
+              "props": {
+                "image": {
+                  "src": "$DIR/logo.png",
+                  "scaleMode": "FIT"
+                }
+              }
+            }
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "1 node(s) changed in \"Sample App\" (one undo step):\n- 2:3 TEXT \"Società\"\n! 9:9: no node 9:9"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": [
+          {
+            "method": "props",
+            "params": {
+              "edits": [
+                {
+                  "id": "2:3",
+                  "props": {
+                    "image": {
+                      "data": "iVBORw0KGgoH",
+                      "scaleMode": "FIT"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "call": "write_create",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "nodes": [
+            {
+              "type": "RECTANGLE",
+              "props": {
+                "image": "$DIR/photo.jpg"
+              }
+            },
+            {
+              "type": "FRAME",
+              "children": [
+                {
+                  "type": "RECTANGLE",
+                  "props": {
+                    "fills": "#FF0000",
+                    "image": "$DIR/anim.gif"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "2 node(s) created in \"Sample App\" (one undo step):\n- 5:1 FRAME \"Card\"\n  - 5:2 TEXT \"Title\""
+            }
+          ]
+        },
+        "http": [],
+        "plugin": [
+          {
+            "method": "create",
+            "params": {
+              "nodes": [
+                {
+                  "type": "RECTANGLE",
+                  "props": {
+                    "image": {
+                      "data": "/9j/4AAQ",
+                      "scaleMode": "FILL"
+                    }
+                  }
+                },
+                {
+                  "type": "FRAME",
+                  "children": [
+                    {
+                      "type": "RECTANGLE",
+                      "props": {
+                        "fills": "#FF0000",
+                        "image": {
+                          "data": "R0lGODlhAQ==",
+                          "scaleMode": "FILL"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "call": "write_create",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "nodes": [
+            {
+              "type": "RECTANGLE",
+              "props": {
+                "image": "$DIR/notes.txt"
+              }
+            }
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Not sent: $DIR/notes.txt is not a PNG, JPEG or GIF"
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "write_props",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "edits": [
+            {
+              "id": "2:3",
+              "props": {
+                "image": "$DIR/missing.png"
+              }
+            }
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Not sent: cannot read $DIR/missing.png: ENOENT: no such file or directory, open '$DIR/missing.png'"
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "write_props",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "edits": [
+            {
+              "id": "2:3",
+              "props": {
+                "image": {
+                  "scaleMode": "FIT"
+                }
+              }
+            }
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Not sent: image needs a file path or an http(s) URL"
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "write_props",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "edits": [
+            {
+              "id": "2:3",
+              "props": {
+                "image": "https://img/logo.png"
+              }
+            }
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Not sent: https://img/logo.png is not a PNG, JPEG or GIF"
+            }
+          ],
+          "isError": true
+        },
+        "http": [
+          "https://img/logo.png"
+        ],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "comments: post on a node, reply, refuse an unknown node",
+    "steps": [
+      {
+        "call": "write_comment",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "message": "Manca la durata",
+          "node": "2-3"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Comment #777 posted on 2-3."
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH",
+          "POST /v1/files/Uf0Jb2M1xIqob6m37jDSrH/comments {\"message\":\"Manca la durata\",\"client_meta\":{\"node_id\":\"2:3\",\"node_offset\":{\"x\":0,\"y\":0}}}"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "write_comment",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "message": "Ok",
+          "replyTo": "#12"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Comment #777 posted in reply to #12."
+            }
+          ]
+        },
+        "http": [
+          "POST /v1/files/Uf0Jb2M1xIqob6m37jDSrH/comments {\"message\":\"Ok\",\"comment_id\":\"12\"}"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "write_comment",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "message": "Su tutto il file"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Comment #777 posted."
+            }
+          ]
+        },
+        "http": [
+          "POST /v1/files/Uf0Jb2M1xIqob6m37jDSrH/comments {\"message\":\"Su tutto il file\"}"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "write_comment",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "message": "x",
+          "node": "99:9"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "No node 99:9 in \"Sample App\""
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "write_comment",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "message": "Both",
+          "node": "2:3",
+          "replyTo": "13"
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Comment #777 posted in reply to #13."
+            }
+          ]
+        },
+        "http": [
+          "POST /v1/files/Uf0Jb2M1xIqob6m37jDSrH/comments {\"message\":\"Both\",\"comment_id\":\"13\"}"
+        ],
+        "plugin": []
+      }
+    ]
+  }
+]
