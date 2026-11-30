@@ -31,8 +31,20 @@ const FIRST_PORT: u16 = 47500;
 const DEVIATIONS: [(&str, &str); 1] = [(
     // Node's error text for a missing file.
     "ENOENT: no such file or directory, open '$DIR/missing.png'",
-    "No such file or directory (os error 2)",
+    MISSING_FILE,
 )];
+
+/// The system's text for a missing file.
+#[cfg(not(windows))]
+const MISSING_FILE: &str = "No such file or directory (os error 2)";
+#[cfg(windows)]
+const MISSING_FILE: &str = "The system cannot find the file specified. (os error 2)";
+
+/// `s` as it appears inside a JSON string (a Windows path's `\` doubled).
+fn json_text(s: &str) -> String {
+    let quoted = serde_json::to_string(s).unwrap();
+    quoted[1..quoted.len() - 1].to_string()
+}
 
 enum Route {
     Json(Value),
@@ -170,7 +182,7 @@ fn plugin_answer(plugin: &Value, method: &str, params: &Value) -> Value {
 
 /// The text with the temp folder written as `$DIR`, as recorded.
 fn swap(value: &Value, from: &str, to: &str) -> Value {
-    serde_json::from_str(&value.to_string().replace(from, to)).unwrap()
+    serde_json::from_str(&value.to_string().replace(&json_text(from), &json_text(to))).unwrap()
 }
 
 fn temp_dir(index: usize) -> PathBuf {
@@ -274,7 +286,9 @@ async fn replay(index: usize, scenario: &Value) -> Vec<String> {
         let normalize = |v: &Value| -> String {
             let text = v
                 .to_string()
-                .replace(&dir_text, "$DIR")
+                .replace(&json_text(&dir_text), "$DIR")
+                // Windows turns the `/` of `$DIR/name` into `\` when it makes the path absolute.
+                .replace(r"$DIR\\", "$DIR/")
                 .replace(&format!("port {port}"), &format!("port {RECORDED_PORT}"));
             ms.replace_all(&text, " · N ms").into_owned()
         };
