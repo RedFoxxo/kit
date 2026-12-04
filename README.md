@@ -6,6 +6,8 @@
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](#-install)
 [![License: MIT](https://img.shields.io/github/license/RedFoxxo/kit)](LICENSE)
 
+[![kit MCP server](https://glama.ai/mcp/servers/RedFoxxo/kit/badges/card.svg)](https://glama.ai/mcp/servers/RedFoxxo/kit)
+
 A token-lean [MCP](https://modelcontextprotocol.io) server for Figma. Your AI
 assistant reads designs as compact text instead of screenshots and raw JSON,
 and edits them through a small Figma plugin. Pictures are available, but only
