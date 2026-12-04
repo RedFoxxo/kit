@@ -18,7 +18,7 @@ Releases are listed in [CHANGELOG.md](CHANGELOG.md).
 - 🤏 **Small in the context.** On a real 33-screen file, the outline, the text
   of every screen, all comments, one layer tree, the styles and one small
   render come to about 40K characters (~12K tokens) in total. The tool list
-  adds about 11K characters (~2,800 tokens) to every request.
+  adds about 11.5K characters (~2,900 tokens) to every request.
 - 📝 **Text first.** Screens as their text in reading order, layers as one
   line each, long answers paged instead of cut. `read_render` is the only
   tool that returns a picture, and it says what it costs.
@@ -323,8 +323,8 @@ Your client sends every listed tool to the model with each request:
 
 | Setup | Tools | Cost per request |
 |---|---|---|
-| `FIGMA_TOKEN` | 13 | about 2,700 tokens |
-| OAuth app | 14 (with `auth_login`) | about 2,800 tokens |
+| `FIGMA_TOKEN` | 13 | about 2,800 tokens |
+| OAuth app | 14 (with `auth_login`) | about 2,900 tokens |
 
 <details>
 <summary>🟢 <b>read</b> (8)</summary>

@@ -752,7 +752,7 @@ fn structure_walk(
 fn styles() -> Tool {
     Tool {
         name: "read_styles",
-        description: "The file's design tokens: local variables per collection with a value per mode (needs the kit bridge plugin in the file), Figma styles (colors, text, effects, grids) with their values, and its components and component sets with keys.",
+        description: "List a file's design tokens: local variables per collection with a value per mode, Figma styles (colors, text, effects, grids) with their values, and components and component sets with keys. Use it before implementing or editing, to reuse tokens and to get a componentKey for write_create; for the styles of one node, use read_structure. Variables need the kit bridge plugin in the file: without it the answer says so and lists the rest.",
         schema: || json!({ "type": "object", "properties": { "file": file_arg(), "offset": offset_arg() }, "required": ["file"] }),
         handler: handler!(|ctx, args| {
             let f = try_answer!(open_file(ctx, args.str("file")).await);

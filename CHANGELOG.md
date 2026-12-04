@@ -5,6 +5,12 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 server handshake. The kit bridge plugin has its own `PROTOCOL` number
 (`src/bridge/mod.rs`, `plugin/code.js`).
 
+## 2.0.1 — 2026-12-04
+
+- `read_styles` says in its description when to use it, that `read_structure`
+  has one node's styles, and what it answers without the plugin. The tool
+  list grows by about 200 characters.
+
 ## 2.0.0 — 2026-11-30
 
 kit 2.0 is one small program written in Rust, with the same 14 tools and the
