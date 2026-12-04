@@ -22,16 +22,32 @@ pub struct Config {
     pub auth_file: PathBuf,
 }
 
+/// The user's home folder.
+pub fn home() -> PathBuf {
+    #[allow(deprecated)] // Correct on every platform since Rust 1.85.
+    std::env::home_dir().unwrap_or_default()
+}
+
 /// kit's own folder: sign-in, bridge key, the plugin copy and the default cache.
 pub fn kit_dir() -> PathBuf {
-    #[allow(deprecated)] // Correct on every platform since Rust 1.85.
-    let home = std::env::home_dir().unwrap_or_default();
-    home.join(".kit")
+    home().join(".kit")
 }
 
 /// The secret the bridge plugin must send: read by `kit`, written into the plugin by `kit plugin`.
 pub fn bridge_key_file(kit_dir: &Path) -> PathBuf {
     kit_dir.join("bridge.key")
+}
+
+/// Where the OAuth sign-in is kept.
+pub fn auth_file(kit_dir: &Path) -> PathBuf {
+    kit_dir.join("auth.json")
+}
+
+/// The environment variables that are valid text.
+pub fn environment() -> HashMap<String, String> {
+    std::env::vars_os()
+        .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)))
+        .collect()
 }
 
 pub fn load_config(env: &HashMap<String, String>, kit_dir: &Path) -> Result<Config, String> {
@@ -66,7 +82,7 @@ pub fn load_config(env: &HashMap<String, String>, kit_dir: &Path) -> Result<Conf
         cache_dir: get("KIT_CACHE_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| kit_dir.join("cache")),
-        auth_file: kit_dir.join("auth.json"),
+        auth_file: auth_file(kit_dir),
     })
 }
 

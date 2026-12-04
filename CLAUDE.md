@@ -95,10 +95,11 @@ keeps the downloaded bytes as they came.
 
 ```
 src/
-  main.rs           `kit` (stdio server, starts the bridge), `kit plugin` (writes the embedded plugin with the bridge key to ~/.kit/plugin), --version, --help
+  main.rs           `kit` (stdio server, starts the bridge), `kit plugin` (writes the embedded plugin with the bridge key to ~/.kit/plugin), `kit doctor`, `kit fix`, --version, --help
+  doctor.rs         `kit doctor [--json]` (plugin files, bridge key, sign-in, figma-linux's plugin list) and `kit fix <id>`; figma-linux's settings are copied to a backup before a change
   mcp.rs            MCP over stdio by hand: initialize, ping, tools/list, tools/call (concurrent)
   schema.rs         arguments checked against the published input schema; unknown names refused
-  config.rs         env loading, ~/.kit and the bridge key path
+  config.rs         env loading, the home folder, ~/.kit, the bridge key and sign-in paths
   figma/
     auth.rs         TokenAuth (FIGMA_TOKEN) and OAuth: browser sign-in with PKCE and a loopback callback, shared token file, refresh
     http.rs         Transport (the network; tests fake Figma there), Http (what tools call; the replay fakes it), Api: auth header, one retry after a refresh, redaction

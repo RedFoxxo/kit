@@ -2,7 +2,7 @@
 # On crates.io as kit-mcp (`kit` is another crate there); the program is still `kit`.
 name = "kit-mcp"
 # The one place the version lives: `kit --version` and `serverInfo.version` read it.
-version = "2.0.1"
+version = "2.1.0"
 edition = "2024"
 rust-version = "1.85"
 description = "Token-lean MCP server for Figma: read designs as compact text, render only on demand, edit through a bridge plugin"

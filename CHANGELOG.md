@@ -5,6 +5,17 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 server handshake. The kit bridge plugin has its own `PROTOCOL` number
 (`src/bridge/mod.rs`, `plugin/code.js`).
 
+## 2.1.0 — 2026-12-04
+
+- **`kit doctor` checks the setup for editing** and says how to fix each
+  problem: missing plugin files, plugin files without kit's key, no sign-in,
+  and figma-linux not listing the kit bridge. `kit doctor --json` prints the
+  same as one JSON object for other programs.
+- **`kit fix <id>` repairs one of them.** `kit fix figma-linux` registers the
+  plugin in figma-linux's settings, so there is nothing to import by hand; it
+  refuses while Figma runs and first copies the settings file to
+  `~/.kit/backups`.
+
 ## 2.0.1 — 2026-12-04
 
 - `read_styles` says in its description when to use it, that `read_structure`

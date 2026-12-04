@@ -2,12 +2,13 @@
 
 use std::fs;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ring::rand::{SecureRandom, SystemRandom};
 
+use crate::config::bridge_key_file;
 use crate::figma::store::private_dir;
 
 /// Stands for the key in plugin/ui.html until `kit plugin` writes the real one.
@@ -71,6 +72,15 @@ pub fn bridge_key(file: &Path) -> io::Result<String> {
     let _ = fs::remove_file(temp);
     linked?;
     read_key(file)
+}
+
+/// What `kit plugin` does: writes the plugin to `kit_dir`/plugin with the bridge key, created
+/// on first use. Answers with that folder.
+pub fn install(kit_dir: &Path) -> io::Result<PathBuf> {
+    let target = kit_dir.join("plugin");
+    let key = bridge_key(&bridge_key_file(kit_dir))?;
+    install_plugin(&target, &key)?;
+    Ok(target)
 }
 
 /// Writes the Figma plugin to `target` with `key` in its window, which holds the connection.

@@ -304,6 +304,38 @@ without it, from websites, and for other host names. After updating kit, run
 `kit plugin` again, then close and relaunch the plugin in Figma; `read_bridge`
 also says so when it refused a connection or the plugin is outdated.
 
+### 🩺 Checking the setup
+
+`kit doctor` checks what editing needs and says how to fix each problem;
+`kit fix <id>` repairs one of them.
+
+| Problem | Meaning | Fix |
+|---|---|---|
+| `bridge-files` | The plugin files are missing from `~/.kit/plugin` | `kit fix bridge-files` writes them, as `kit plugin` does |
+| `bridge-key` | The plugin files lack kit's key, so kit refuses them | `kit fix bridge-key` rewrites them; then close and relaunch the plugin in Figma |
+| `sign-in` | No browser sign-in yet (not checked when only `FIGMA_TOKEN` is set) | Ask the assistant to sign you in to Figma |
+| `figma-linux` | [figma-linux](https://github.com/Figma-Linux/figma-linux) is installed, and its plugin list lacks the kit bridge or holds an older bridge | Quit Figma, then `kit fix figma-linux` |
+
+`kit fix figma-linux` registers the plugin in figma-linux's `settings.json`
+(`~/.config/figma-linux` and `~/.config/figma-linux-next`), so there is nothing
+to import by hand. It refuses while Figma runs, changes only the plugin list,
+and first copies each file to `~/.kit/backups/<time>/figma/`.
+
+`kit doctor` exits with 1 when it found a problem. `kit doctor --json` prints
+the problems as one JSON object for other programs, and exits with 0:
+
+```json
+{ "problems": [
+  { "id": "bridge-key",
+    "problem": "the kit bridge plugin files lack kit's key, so kit refuses them",
+    "optional": false, "pending": false,
+    "fix": { "run": ["kit", "fix", "bridge-key"], "say": "rewrites the files with the key; then close and relaunch kit bridge in Figma (Plugins → Development → kit bridge) so it loads the new files" } },
+  { "id": "sign-in", "problem": "not signed in to Figma yet",
+    "optional": false, "pending": false,
+    "fix": { "manual": "ask the AI \"Sign me in to Figma\" once" } }
+] }
+```
+
 ## 🧰 Tools
 
 ### 🔐 Permission tiers

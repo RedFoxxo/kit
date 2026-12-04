@@ -2,6 +2,7 @@
 
 mod bridge;
 mod config;
+mod doctor;
 mod figma;
 mod format;
 mod mcp;
@@ -11,12 +12,11 @@ mod tools;
 #[cfg(test)]
 mod replay;
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use bridge::Bridge;
-use bridge::setup::{bridge_key, install_plugin};
-use config::{Credentials, bridge_key_file, kit_dir, load_config};
+use bridge::setup::{bridge_key, install};
+use config::{Credentials, bridge_key_file, environment, kit_dir, load_config};
 use figma::auth::{Auth, CALLBACK_PORT, LOGIN_WAIT, OAuth, OAuthOptions, TokenAuth, open_browser};
 use figma::http::{Api, Network, Transport};
 use figma::store::FileStore;
@@ -25,8 +25,11 @@ use figma::system_clock;
 const HELP: &str = "kit: token-lean MCP server for Figma, spoken over stdio by an MCP client.
 
 Usage:
-  kit          serve MCP on stdio, with the bridge for the kit bridge Figma plugin
-  kit plugin   copy the kit bridge plugin to ~/.kit/plugin and print its manifest path
+  kit             serve MCP on stdio, with the bridge for the kit bridge Figma plugin
+  kit plugin      copy the kit bridge plugin to ~/.kit/plugin and print its manifest path
+  kit doctor      check the setup for editing: plugin files, bridge key, sign-in, figma-linux
+                  (--json: the problems as one JSON object)
+  kit fix <id>    repair one problem kit doctor reported
 
 Settings come from the environment:
   FIGMA_CLIENT_ID, FIGMA_CLIENT_SECRET  your own Figma OAuth app, to sign in through the browser
@@ -42,14 +45,18 @@ https://github.com/RedFoxxo/kit";
 // One thread: kit waits on the network, stdio and the plugin; big files are parsed on a blocking thread.
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
-    match std::env::args().nth(1).as_deref() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let second = args.get(1).map(String::as_str);
+    match args.first().map(String::as_str) {
         None => serve().await,
         Some("plugin") => plugin(),
+        Some("doctor") => std::process::exit(doctor::doctor_command(second)),
+        Some("fix") => std::process::exit(doctor::fix_command(second)),
         Some("--version" | "-V") => println!("kit {}", env!("CARGO_PKG_VERSION")),
         Some("--help" | "-h") => println!("{HELP}"),
         Some(other) => {
             eprintln!(
-                "kit: unknown command \"{other}\". Usage: kit (MCP server on stdio) | kit plugin | kit --help"
+                "kit: unknown command \"{other}\". Usage: kit (MCP server on stdio) | kit plugin | kit doctor | kit fix <id> | kit --help"
             );
             std::process::exit(1);
         }
@@ -59,22 +66,19 @@ async fn main() {
 /// `kit plugin`: copies the Figma plugin to a fixed folder (~/.kit/plugin), so it is
 /// imported in Figma once and survives updates. Prints the manifest path on stdout.
 fn plugin() {
-    let dir = kit_dir();
-    let target = dir.join("plugin");
-    let installed =
-        bridge_key(&bridge_key_file(&dir)).and_then(|key| install_plugin(&target, &key));
-    if let Err(e) = installed {
-        eprintln!("kit: fatal: {e}");
-        std::process::exit(1);
-    }
+    let target = match install(&kit_dir()) {
+        Ok(target) => target,
+        Err(e) => {
+            eprintln!("kit: fatal: {e}");
+            std::process::exit(1);
+        }
+    };
     eprintln!("In Figma desktop: Plugins → Development → Import plugin from manifest…, then pick:");
     println!("{}", target.join("manifest.json").display());
 }
 
 async fn serve() {
-    let env: HashMap<String, String> = std::env::vars_os()
-        .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)))
-        .collect();
+    let env = environment();
     let dir = kit_dir();
     let config = load_config(&env, &dir).unwrap_or_else(|message| {
         eprintln!("{message}");
