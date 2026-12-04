@@ -5,7 +5,10 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 server handshake. The kit bridge plugin has its own `PROTOCOL` number
 (`src/bridge/mod.rs`, `plugin/code.js`).
 
-## 2.1.0 — 2026-12-04
+## 2.1.1 — 2026-12-04
+
+The first release with `doctor` and `fix`: 2.1.0 was tagged but never published,
+because two of its own tests failed on other systems. The program is the same.
 
 - **`kit doctor` checks the setup for editing** and says how to fix each
   problem: missing plugin files, plugin files without kit's key, no sign-in,
