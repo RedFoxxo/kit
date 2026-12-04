@@ -517,7 +517,8 @@ mod tests {
         }
 
         fn write(&self, path: &str, content: &str) -> PathBuf {
-            let file = self.0.join(path);
+            // By component, so the path reads as kit's own does on Windows too.
+            let file = self.0.join(path.split('/').collect::<PathBuf>());
             fs::create_dir_all(file.parent().unwrap()).unwrap();
             fs::write(&file, content).unwrap();
             file
@@ -727,7 +728,9 @@ mod tests {
                 + "\n"
         );
 
-        let backups = home.0.join(".kit/backups/2023-11-14T22-13-20-123Z/figma");
+        let backups = ["backups", "2023-11-14T22-13-20-123Z", "figma"]
+            .iter()
+            .fold(home.0.join(".kit"), |dir, part| dir.join(part));
         let copy = backups.join("figma-linux-next").join("settings.json");
         assert_eq!(fs::read_to_string(&copy).unwrap(), before);
         assert_eq!(
