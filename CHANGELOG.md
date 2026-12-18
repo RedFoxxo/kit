@@ -7,6 +7,7 @@ server handshake. The kit bridge plugin has its own `PROTOCOL` number
 
 ## Unreleased
 
+- **MCP layer moved to the shared `mcp-den` crate.** No change for clients.
 - **Live reads through the plugin.** With the kit bridge plugin running in the
   file, `read_outline`, `read_frame_text`, `read_search` and `read_structure`
   read the open file from Figma itself: no download, no REST rate limit, edits

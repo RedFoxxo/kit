@@ -20,6 +20,7 @@ path = "src/main.rs"
 
 [dependencies]
 base64 = "0.23"
+mcp-den = "0.1"
 # Keeps Figma's map order (styles, components) as the TypeScript build did.
 indexmap = { version = "2", features = ["serde"] }
 regex = "1.13"

@@ -44,8 +44,8 @@ Rust (edition 2024, stable, 1.89 or newer): `tokio` (current-thread runtime;
 big files are parsed on a blocking thread), `reqwest` with rustls and ring,
 `ring` (PKCE, WebSocket handshake, random keys), `serde`/`serde_json` (with
 `preserve_order`) and `indexmap`, `regex`, `unicode-normalization`, `base64`,
-`url`. No MCP SDK: `src/mcp.rs` speaks the protocol by hand, and
-`src/bridge/ws.rs` is a minimal WebSocket server. Add a crate only for a
+`url`, and `mcp-den` (the shared MCP stdio layer). `src/bridge/ws.rs` is a
+minimal WebSocket server. Add a crate only for a
 concrete need these cannot meet.
 
 The version lives only in `Cargo.toml`. Commands, trying the plugin by hand
@@ -103,7 +103,7 @@ keeps the downloaded bytes as they came.
 src/
   main.rs           `kit` (stdio server, starts the bridge), `kit plugin` (writes the embedded plugin with the bridge key to ~/.kit/plugin), `kit doctor`, `kit fix`, --version, --help
   doctor.rs         `kit doctor [--json]` (plugin files, bridge key, sign-in, figma-linux's plugin list) and `kit fix <id>`; figma-linux's settings are copied to a backup before a change
-  mcp.rs            MCP over stdio by hand: initialize (2025-11-25 and earlier) or per-request _meta (2026-07-28), server/discover, ping, tools/list, tools/call (concurrent; `notifications/cancelled` aborts the call and sends no answer)
+  mcp.rs            the `mcp-den` wiring: `Kit` implements `den::Handler` (runs `tools::call`), `den::Server` with the tool list; den serves both protocol eras (initialize, per-request _meta 2026-07-28, server/discover), ping, concurrent calls and `notifications/cancelled`
   schema.rs         arguments checked against the published input schema; unknown names refused
   config.rs         env loading, the home folder, ~/.kit, the bridge key and sign-in paths
   figma/
