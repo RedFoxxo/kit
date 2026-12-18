@@ -5,6 +5,14 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 server handshake. The kit bridge plugin has its own `PROTOCOL` number
 (`src/bridge/mod.rs`, `plugin/code.js`).
 
+## Unreleased
+
+- **MCP 2026-07-28.** Clients of the new stateless revision work: they skip
+  the handshake, name their version in each request's `_meta`, and can ask
+  `server/discover` what the server supports. Clients of 2025-11-25 and
+  earlier keep the `initialize` handshake as before. The server no longer
+  claims `tools.listChanged`, which it never sent.
+
 ## 2.1.1 — 2026-12-04
 
 The first release with `doctor` and `fix`: 2.1.0 was tagged but never published,

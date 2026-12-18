@@ -97,7 +97,7 @@ keeps the downloaded bytes as they came.
 src/
   main.rs           `kit` (stdio server, starts the bridge), `kit plugin` (writes the embedded plugin with the bridge key to ~/.kit/plugin), `kit doctor`, `kit fix`, --version, --help
   doctor.rs         `kit doctor [--json]` (plugin files, bridge key, sign-in, figma-linux's plugin list) and `kit fix <id>`; figma-linux's settings are copied to a backup before a change
-  mcp.rs            MCP over stdio by hand: initialize, ping, tools/list, tools/call (concurrent)
+  mcp.rs            MCP over stdio by hand: initialize (2025-11-25 and earlier) or per-request _meta (2026-07-28), server/discover, ping, tools/list, tools/call (concurrent)
   schema.rs         arguments checked against the published input schema; unknown names refused
   config.rs         env loading, the home folder, ~/.kit, the bridge key and sign-in paths
   figma/
