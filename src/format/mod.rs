@@ -137,6 +137,19 @@ pub fn texts_of(file: &FigmaFile, root: usize) -> Vec<String> {
         .collect()
 }
 
+/// `encodeURIComponent`.
+pub fn encode_component(text: &str) -> String {
+    let mut out = String::new();
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

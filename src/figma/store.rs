@@ -8,8 +8,10 @@ use indexmap::IndexMap;
 
 use crate::figma::Clock;
 use crate::figma::http::{Fail, Http, Res, fail, get_json};
-use crate::figma::types::{ComponentMeta, FileResponse, MetaResponse, Node, StyleMeta};
-use crate::format::js;
+use crate::figma::types::{
+    ComponentMeta, FileResponse, MetaResponse, Node, NodesResponse, StyleMeta,
+};
+use crate::format::{encode_component as js_encode, js};
 
 /// Where a snapshot came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -186,6 +188,19 @@ struct State {
     edited: HashMap<String, (String, f64)>,
     /// One lock per file: parallel calls on a cold file download it once.
     loading: HashMap<String, Arc<tokio::sync::Mutex<()>>>,
+    /// Node sizes asked of Figma without loading the file, by `file key/node id`, and when.
+    boxes: HashMap<String, (NodeInfo, f64)>,
+}
+
+/// What a render needs to know about a node, without the whole file.
+#[derive(Debug, Clone)]
+pub struct NodeInfo {
+    /// The file's name, for "no node …" answers.
+    pub file_name: String,
+    /// Names the snapshot the size belongs to; renders are cached under it.
+    pub version: String,
+    /// The node's name and size, or `None` when the file has no such node.
+    pub node: Option<(String, f64, f64)>,
 }
 
 /// Reads a downloaded file on a thread with room for deep nesting (serde_json's depth limit is off).
@@ -244,6 +259,7 @@ impl FileStore {
                 memory: HashMap::new(),
                 edited: HashMap::new(),
                 loading: HashMap::new(),
+                boxes: HashMap::new(),
             }),
         }
     }
@@ -360,6 +376,56 @@ impl FileStore {
         Ok(Arc::new(file))
     }
 
+    /// A node's name and size for a render. A file this session has already read answers
+    /// from the snapshot; otherwise only that node is asked of Figma (`nodes?depth=0`),
+    /// not the whole file, and the answer is kept for a minute like a version check.
+    pub async fn node_info(&self, key: &str, id: &str) -> Res<NodeInfo> {
+        let loaded = self.state.lock().unwrap().memory.contains_key(key);
+        if loaded {
+            let file = self.get(key).await?;
+            return Ok(NodeInfo {
+                file_name: file.name.clone(),
+                version: file.version.clone(),
+                node: file.find(id).map(|at| {
+                    let node = file.node(at);
+                    let (w, h) = match &node.absolute_bounding_box {
+                        Some(b) => (b.width.unwrap_or(0.0), b.height.unwrap_or(0.0)),
+                        None => (0.0, 0.0),
+                    };
+                    (node.name.clone(), w, h)
+                }),
+            });
+        }
+        let memo = format!("{key}/{id}");
+        let now = (self.now)();
+        if let Some((info, at)) = self.state.lock().unwrap().boxes.get(&memo)
+            && now - at < RECHECK_MS
+        {
+            return Ok(info.clone());
+        }
+        let path = format!("/v1/files/{key}/nodes?ids={}&depth=0", js_encode(id));
+        let answer = get_json::<NodesResponse>(&*self.http, &path).await?;
+        let node = answer.nodes.get(id).and_then(Option::as_ref).map(|entry| {
+            let b = entry.document.absolute_bounding_box.as_ref();
+            (
+                entry.document.name.clone(),
+                b.and_then(|b| b.width).unwrap_or(0.0),
+                b.and_then(|b| b.height).unwrap_or(0.0),
+            )
+        });
+        let info = NodeInfo {
+            file_name: answer.name,
+            version: format!("{}@{}", answer.version, answer.last_modified),
+            node,
+        };
+        self.state
+            .lock()
+            .unwrap()
+            .boxes
+            .insert(memo, (info.clone(), now));
+        Ok(info)
+    }
+
     /// The file's name, from the loaded snapshot or the cheap `meta` call; no download.
     pub async fn name(&self, key: &str) -> Option<String> {
         if let Some((file, _)) = self.state.lock().unwrap().memory.get(key) {
@@ -383,6 +449,8 @@ impl FileStore {
     /// again and flags a snapshot that is still from before the edit.
     pub fn forget(&self, key: &str) {
         let mut state = self.state.lock().unwrap();
+        let prefix = format!("{key}/");
+        state.boxes.retain(|memo, _| !memo.starts_with(&prefix));
         if let Some((file, _)) = state.memory.remove(key) {
             let now = (self.now)();
             state
@@ -664,6 +732,68 @@ mod tests {
         s.http.set(file_path(), Err("denied".into()));
         let failed = s.store().get(KEY).await.err().unwrap();
         assert_eq!((failed.status, failed.message.as_str()), (500, "denied"));
+    }
+
+    fn nodes_path(id: &str) -> String {
+        format!(
+            "/v1/files/{KEY}/nodes?ids={}&depth=0",
+            id.replace(':', "%3A")
+        )
+    }
+
+    fn nodes_answer(id: &str, width: f64) -> Value {
+        json!({ "name": "Sample", "version": "v9", "lastModified": "2026-11-05T10:00:00Z",
+            "nodes": { id: { "document": { "id": id, "name": "Card", "type": "FRAME",
+                "absoluteBoundingBox": { "x": 0, "y": 0, "width": width, "height": 50 } } } } })
+    }
+
+    #[tokio::test]
+    async fn asks_for_one_node_instead_of_the_whole_file() {
+        let s = Setup::new("nodeinfo");
+        s.http
+            .set(nodes_path("2:1"), Ok(nodes_answer("2:1", 300.0)));
+        let files = s.store();
+        let info = files.node_info(KEY, "2:1").await.unwrap();
+        assert_eq!(info.node, Some(("Card".into(), 300.0, 50.0)));
+        assert_eq!(info.version, "v9@2026-11-05T10:00:00Z");
+        assert_eq!(s.http.count(&file_path()), 0);
+        assert_eq!(s.http.count(&meta()), 0);
+
+        // Asked again within the minute: remembered. After an edit through the plugin: asked again.
+        files.node_info(KEY, "2:1").await.unwrap();
+        assert_eq!(s.http.count(&nodes_path("2:1")), 1);
+        files.forget(KEY);
+        files.node_info(KEY, "2:1").await.unwrap();
+        assert_eq!(s.http.count(&nodes_path("2:1")), 2);
+    }
+
+    #[tokio::test]
+    async fn answers_a_missing_node_with_the_file_name() {
+        let s = Setup::new("nodemissing");
+        s.http.set(
+            nodes_path("9:9"),
+            Ok(json!({ "name": "Sample", "version": "v9", "nodes": { "9:9": null } })),
+        );
+        let info = s.store().node_info(KEY, "9:9").await.unwrap();
+        assert_eq!((info.node, info.file_name.as_str()), (None, "Sample"));
+    }
+
+    #[tokio::test]
+    async fn takes_a_node_from_the_snapshot_when_the_file_is_already_loaded() {
+        let s = Setup::new("nodeloaded");
+        let files = s.store();
+        files.get(KEY).await.unwrap();
+        let info = files.node_info(KEY, "2:1").await.unwrap();
+        assert_eq!(info.version, "v1");
+        assert_eq!(info.node.unwrap().0, "1. Home");
+        assert!(
+            s.http
+                .calls
+                .lock()
+                .unwrap()
+                .iter()
+                .all(|c| !c.contains("/nodes"))
+        );
     }
 
     #[tokio::test]

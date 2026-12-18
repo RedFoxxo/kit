@@ -9,10 +9,10 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::figma::http::{MAX_DOWNLOAD, get_json};
-use crate::figma::refs::parse_node_id;
+use crate::figma::refs::{parse_file_key, parse_node_id};
 use crate::figma::store::{FigmaFile, is_container, private_dir, safe_name};
 use crate::figma::types::{Comment, CommentResponse, Node};
-use crate::format::{clean_text, is_visible, js, paint, size, texts_of};
+use crate::format::{clean_text, encode_component, is_visible, js, paint, size, texts_of};
 use crate::tools::plugin::{outdated, plugin_for, refused_note};
 use crate::tools::respond::{
     Content, ToolResult, failure, file_arg, file_header, lines, offset_arg, open_file, resolve_ids,
@@ -951,19 +951,6 @@ pub fn image_tokens(width: f64, height: f64) -> f64 {
     ((width * scale * (height * scale)) / 750.0).ceil()
 }
 
-/// `encodeURIComponent`.
-fn encode_component(text: &str) -> String {
-    let mut out = String::new();
-    for b in text.bytes() {
-        if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
-}
-
 #[derive(Debug, Default, Deserialize)]
 struct LiveRender {
     #[serde(default)]
@@ -1045,15 +1032,19 @@ fn render() -> Tool {
                 };
             }
 
-            let f = try_answer!(open_file(ctx, file).await);
-            let (ids, problems) = resolve_ids(&f, &[id.to_string()]);
-            let Some(node_id) = ids.into_iter().next() else {
-                return failure(problems.join("\n"), None);
+            let Some(key) = parse_file_key(file) else {
+                return failure(format!("Not a Figma file URL or key: {file}"), None);
             };
-            let node = f.node(f.find(&node_id).expect("resolved"));
-            let (w, h) = match &node.absolute_bounding_box {
-                Some(b) => (b.width.unwrap_or(0.0), b.height.unwrap_or(0.0)),
-                None => (0.0, 0.0),
+            let Some(node_id) = parse_node_id(id) else {
+                return failure(format!("not a node id: {id}"), None);
+            };
+            // Only this node is asked of Figma, not the whole file, unless the file is already loaded.
+            let info = match ctx.files.node_info(&key, &node_id).await {
+                Ok(info) => info,
+                Err(e) => return failure(format!("Could not load file {key}"), Some(&e)),
+            };
+            let Some((node_name, w, h)) = info.node else {
+                return failure(format!("no node {node_id} in \"{}\"", info.file_name), None);
             };
             if w <= 0.0 || h <= 0.0 {
                 return failure(format!("Node {node_id} has no size to render"), None);
@@ -1063,14 +1054,14 @@ fn render() -> Tool {
             let (width, height) = (js::round(w * scale), js::round(h * scale));
 
             // Renders are cached per file version; a new version clears them (FileStore).
-            let dir = ctx.files.dir(&f.key).join("renders");
+            let dir = ctx.files.dir(&key).join("renders");
             let id_part: String = node_id
                 .chars()
                 .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
                 .collect();
             let path = dir.join(format!(
                 "{}_{id_part}_{scale_text}.{fmt}",
-                safe_name(&f.version)
+                safe_name(&info.version)
             ));
             let data = match tokio::fs::read(&path).await {
                 Ok(data) => data,
@@ -1079,15 +1070,15 @@ fn render() -> Tool {
                         "ids={}&scale={scale_text}&format={fmt}",
                         encode_component(&node_id)
                     );
-                    let images = match get_json::<Images>(
-                        &*ctx.http,
-                        &format!("/v1/images/{}?{query}", f.key),
-                    )
-                    .await
-                    {
-                        Ok(i) => i,
-                        Err(e) => return failure(format!("Could not render {node_id}"), Some(&e)),
-                    };
+                    let images =
+                        match get_json::<Images>(&*ctx.http, &format!("/v1/images/{key}?{query}"))
+                            .await
+                        {
+                            Ok(i) => i,
+                            Err(e) => {
+                                return failure(format!("Could not render {node_id}"), Some(&e));
+                            }
+                        };
                     let Some(url) = images
                         .images
                         .get(&node_id)
@@ -1125,7 +1116,7 @@ fn render() -> Tool {
             };
             let note = format!(
                 "{node_id} \"{}\" {}×{} {fmt}, ~{} tokens",
-                js::trim(&node.name),
+                js::trim(&node_name),
                 js::num(width),
                 js::num(height),
                 js::num(image_tokens(width, height))

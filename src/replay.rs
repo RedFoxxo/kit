@@ -62,6 +62,9 @@ impl Http for FakeHttp {
         Box::pin(async move {
             self.calls.lock().unwrap().push(path.to_string());
             let routes = self.routes.lock().unwrap();
+            if let Some(answer) = nodes_answer(&routes, path) {
+                return answer;
+            }
             match routes.get(path.split('?').next().unwrap_or(path)) {
                 Some(Route::Json(v)) => Ok(v.to_string().into_bytes()),
                 Some(Route::Error(m)) => Err(fail(500, m.clone())),
@@ -89,6 +92,35 @@ impl Http for FakeHttp {
             })
         })
     }
+}
+
+/// `/v1/files/KEY/nodes?ids=ID&depth=0` as Figma answers it, made from the file route: the node
+/// without its children, or `null` when the file has none with that id.
+fn nodes_answer(routes: &HashMap<String, Route>, path: &str) -> Option<Res<Vec<u8>>> {
+    let (route, query) = path.split_once('?')?;
+    let file_route = route.strip_suffix("/nodes")?;
+    let Some(Route::Json(file)) = routes.get(file_route) else {
+        return Some(Err(fail(404, "Not found")));
+    };
+    let id = query.split('&').find_map(|p| p.strip_prefix("ids="))?;
+    let id = id.replace("%3A", ":").replace("%3B", ";");
+    let mut stack = vec![&file["document"]];
+    let mut found = Value::Null;
+    while let Some(node) = stack.pop() {
+        if node["id"] == id.as_str() {
+            let mut document = node.clone();
+            document.as_object_mut()?.remove("children");
+            found = json!({ "document": document });
+            break;
+        }
+        stack.extend(node["children"].as_array().into_iter().flatten());
+    }
+    Some(Ok(json!({
+        "name": file["name"], "lastModified": file["lastModified"], "version": file["version"],
+        "nodes": { id: found },
+    })
+    .to_string()
+    .into_bytes()))
 }
 
 fn golden(name: &str) -> Value {

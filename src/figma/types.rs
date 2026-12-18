@@ -286,6 +286,26 @@ pub struct FileResponse {
     pub component_sets: Option<IndexMap<String, ComponentMeta>>,
 }
 
+/// `GET /v1/files/:key/nodes?ids=…&depth=0`: a node is `null` when the file has none with that id.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NodesResponse {
+    #[serde(default, deserialize_with = "string")]
+    pub name: String,
+    #[serde(default, deserialize_with = "string")]
+    pub last_modified: String,
+    #[serde(default, deserialize_with = "string")]
+    pub version: String,
+    #[serde(default)]
+    pub nodes: IndexMap<String, Option<NodeEntry>>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct NodeEntry {
+    #[serde(default)]
+    pub document: Node,
+}
+
 /// `GET /v1/files/:key/meta`
 #[derive(Debug, Default, Deserialize)]
 pub struct MetaResponse {
