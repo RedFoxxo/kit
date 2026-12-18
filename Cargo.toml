@@ -25,7 +25,8 @@ indexmap = { version = "2", features = ["serde"] }
 regex = "1.13"
 # ring instead of reqwest's default aws-lc-rs: it builds for every release target with
 # nothing but a C compiler (no cmake or NASM), including static musl Linux builds.
-reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
+# gzip: Figma file JSON compresses about tenfold.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy", "gzip"] }
 # SHA-256 (sign-in PKCE), SHA-1 (WebSocket handshake) and random keys; rustls already builds it.
 ring = "0.17"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
