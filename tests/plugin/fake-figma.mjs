@@ -33,6 +33,8 @@ export class FakeNode {
     this.type = type
     this.name = type.charAt(0) + type.slice(1).toLowerCase()
     fake.nodes.set(id, this)
+    // Like Figma, leaf nodes have no `children`.
+    if (['TEXT', 'RECTANGLE', 'ELLIPSE'].includes(type)) delete this.children
     if (type === 'TEXT') {
       // Figma refuses text changes until every font of the node is loaded.
       const guard = (key) => {
@@ -89,6 +91,10 @@ export class FakeNode {
     return [this.fontName]
   }
 
+  async getMainComponentAsync() {
+    return this.mainComponent ?? null
+  }
+
   createInstance() {
     return this.fake.create('INSTANCE')
   }
@@ -130,13 +136,25 @@ export class FakeFigma {
     /** A page that is not the current one, for nodes on other pages. */
     this.otherPage = new FakeNode(this, '0:2', 'PAGE')
     this.otherPage.loadAsync = async () => void (this.otherPage.loaded = true)
+    this.otherPage.name = 'Page 2'
+    // Pages count the times they were loaded, so a test can see that only the needed one was.
+    this.page.loads = 0
+    this.otherPage.loads = 0
+    const loadOnce = (page) => async () => void ((page.loads += 1), (page.loaded = true))
+    this.page.loadAsync = loadOnce(this.page)
+    this.otherPage.loadAsync = loadOnce(this.otherPage)
+    this.root = { id: '0:0', name: 'Test file', type: 'DOCUMENT', children: [this.page, this.otherPage] }
+    this.page.parent = this.root
+    this.otherPage.parent = this.root
+    /** Styles by id, for `getStyleByIdAsync`. */
+    this.styles = new Map()
     const self = this
     this.ui = { postMessage: (m) => void this.posted.push(m) }
     const ui = this.ui
     this.api = {
       mixed: Symbol('mixed'),
       fileKey: 'KEY123',
-      root: { name: 'Test file' },
+      root: this.root,
       currentUser: { name: 'Ada' },
       get currentPage() {
         return self.page
@@ -147,6 +165,7 @@ export class FakeFigma {
         const n = this.nodes.get(id)
         return n && !n.removed ? n : null
       },
+      getStyleByIdAsync: async (id) => this.styles.get(id) ?? null,
       loadFontAsync: async (f) => {
         if (f.family === 'Missing') throw new Error(`font ${f.family} ${f.style} not available`)
         this.loadedFonts.add(`${f.family}/${f.style}`)

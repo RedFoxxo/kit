@@ -1274,7 +1274,7 @@
     "plugin": {
       "fileKey": "Uf0Jb2M1xIqob6m37jDSrH",
       "fileName": "Sample App",
-      "protocol": 3
+      "protocol": 4
     },
     "steps": [
       {
@@ -1684,7 +1684,7 @@
     "plugin": {
       "fileKey": "Uf0Jb2M1xIqob6m37jDSrH",
       "fileName": "Sample App",
-      "protocol": 3
+      "protocol": 4
     },
     "steps": [
       {
@@ -1848,7 +1848,7 @@
     "plugin": {
       "fileKey": null,
       "fileName": "Sample App",
-      "protocol": 3
+      "protocol": 4
     },
     "steps": [
       {
@@ -1904,7 +1904,7 @@
     "plugin": {
       "fileKey": "OTHERKEY1234",
       "fileName": "Other",
-      "protocol": 3
+      "protocol": 4
     },
     "steps": [
       {
@@ -1980,7 +1980,7 @@
     "plugin": {
       "fileKey": null,
       "fileName": "Other",
-      "protocol": 3
+      "protocol": 4
     },
     "steps": [
       {
@@ -2045,7 +2045,7 @@
           "content": [
             {
               "type": "text",
-              "text": "The kit bridge plugin in \"Sample App\" is outdated (protocol 1, kit needs 3). Run `kit plugin`, then close and relaunch the plugin in Figma."
+              "text": "The kit bridge plugin in \"Sample App\" is outdated (protocol 1, kit needs 4). Run `kit plugin`, then close and relaunch the plugin in Figma."
             }
           ],
           "isError": true
@@ -2062,7 +2062,7 @@
     "plugin": {
       "fileKey": "Uf0Jb2M1xIqob6m37jDSrH",
       "fileName": "Sample App",
-      "protocol": 3
+      "protocol": 4
     },
     "files": {
       "logo.png": "iVBORw0KGgoH",
@@ -2400,7 +2400,7 @@
     "plugin": {
       "fileKey": "Uf0Jb2M1xIqob6m37jDSrH",
       "fileName": "Sample App",
-      "protocol": 3
+      "protocol": 4
     },
     "steps": [
       {
@@ -2480,7 +2480,7 @@
     "plugin": {
       "fileKey": "Uf0Jb2M1xIqob6m37jDSrH",
       "fileName": "Sample App",
-      "protocol": 3
+      "protocol": 4
     },
     "steps": [
       {
@@ -2587,7 +2587,7 @@
     "plugin": {
       "fileKey": "OTHERKEY1234",
       "fileName": "Other",
-      "protocol": 3
+      "protocol": 4
     },
     "routes": {
       "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta": {

@@ -172,7 +172,7 @@ describe('plugin: info and variables', () => {
       return frame
     })
     const info = await figma.call('info')
-    assert.deepEqual([info.selection, info.selected.length, info.protocol], [60, 50, 3])
+    assert.deepEqual([info.selection, info.selected.length, info.protocol], [60, 50, 4])
   })
 
   it('reads variables per mode, with hex colors and aliases by name', async () => {
@@ -196,5 +196,176 @@ describe('plugin: info and variables', () => {
         ],
       },
     ])
+  })
+})
+
+/** A page holding Section > Frame > Text, plus a loose rectangle, with sizes and one auto layout. */
+function sampleDocument(figma) {
+  figma.loadedFonts.add('Inter/Regular')
+  const make = (type, id, name, parent, extra = {}) => {
+    const n = figma.create(type)
+    figma.nodes.delete(n.id)
+    n.id = id
+    figma.nodes.set(id, n)
+    n.name = name
+    Object.assign(n, extra)
+    parent.appendChild(n)
+    return n
+  }
+  const section = make('SECTION', '1:1', 'Review', figma.page, { absoluteBoundingBox: { x: 0, y: 0, width: 2000, height: 1400 } })
+  const frame = make('FRAME', '2:1', 'Home', section, {
+    absoluteBoundingBox: { x: 10, y: 20, width: 800, height: 600 },
+    layoutMode: 'VERTICAL',
+    itemSpacing: 12,
+    paddingLeft: 8,
+    paddingRight: 8,
+    paddingTop: 8,
+    paddingBottom: 8,
+    primaryAxisAlignItems: 'MIN',
+    counterAxisAlignItems: 'CENTER',
+    layoutSizingHorizontal: 'FILL',
+    fills: [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, opacity: 1 }],
+    cornerRadius: 8,
+  })
+  const title = make('TEXT', '3:1', 'Title', frame, {
+    characters: 'Società',
+    absoluteBoundingBox: { x: 20, y: 30, width: 100, height: 20 },
+    fontSize: 16,
+    fontWeight: 700,
+    lineHeight: { unit: 'PERCENT', value: 150 },
+    fills: [{ type: 'SOLID', color: { r: 0, g: 0, b: 0 }, opacity: 0.5 }],
+  })
+  const hidden = make('TEXT', '3:2', 'Hidden', frame, { characters: 'secret', visible: false, absoluteBoundingBox: { x: 0, y: 0, width: 1, height: 1 } })
+  const loose = make('RECTANGLE', '4:1', 'Divider', figma.page, { absoluteBoundingBox: { x: 5, y: 5, width: 10, height: 10 } })
+  return { section, frame, title, hidden, loose }
+}
+
+describe('plugin: read (live reads as REST file JSON)', () => {
+  it('lists the pages without loading any', async () => {
+    const figma = new FakeFigma()
+    sampleDocument(figma)
+    const r = await figma.call('read', { detail: 'pages' })
+    assert.equal(r.name, 'Test file')
+    assert.deepEqual(r.document.children, [
+      { id: '0:1', name: 'Page 1', type: 'CANVAS' },
+      { id: '0:2', name: 'Page 2', type: 'CANVAS' },
+    ])
+    assert.deepEqual([figma.page.loads, figma.otherPage.loads], [0, 0])
+  })
+
+  it('reads only the page of the nodes asked for, with the parents above them', async () => {
+    const figma = new FakeFigma()
+    sampleDocument(figma)
+    const r = await figma.call('read', { ids: ['3:1'], detail: 'text' })
+    assert.deepEqual([figma.page.loads, figma.otherPage.loads], [1, 0])
+    const [page] = r.document.children
+    assert.deepEqual([page.id, page.type], ['0:1', 'CANVAS'])
+    const [section] = page.children
+    assert.deepEqual([section.id, section.type, section.name], ['1:1', 'SECTION', 'Review'])
+    assert.deepEqual(section.children.map((c) => c.id), ['2:1'])
+    const [text] = section.children[0].children
+    assert.deepEqual(text, { id: '3:1', name: 'Title', type: 'TEXT', characters: 'Società', absoluteBoundingBox: { x: 20, y: 30, width: 100, height: 20 } })
+  })
+
+  it('reads a node once when another asked-for node contains it', async () => {
+    const figma = new FakeFigma()
+    sampleDocument(figma)
+    const r = await figma.call('read', { ids: ['3:1', '2:1', '3:1'], detail: 'text' })
+    const frame = r.document.children[0].children[0].children[0]
+    assert.equal(frame.id, '2:1')
+    assert.deepEqual(frame.children.map((c) => c.id), ['3:1', '3:2'])
+    assert.equal(JSON.stringify(r).split('"3:1"').length, 2)
+  })
+
+  it('skips ids that no node has', async () => {
+    const figma = new FakeFigma()
+    sampleDocument(figma)
+    const r = await figma.call('read', { ids: ['9:99'], detail: 'text' })
+    assert.deepEqual(r.document.children, [])
+  })
+
+  it('outlines screens without their contents and keeps hidden flags', async () => {
+    const figma = new FakeFigma()
+    const { hidden } = sampleDocument(figma)
+    hidden.parent.visible = false
+    const r = await figma.call('read', { ids: ['0:1'], detail: 'outline' })
+    const [page] = r.document.children
+    assert.deepEqual(page.children.map((c) => c.type), ['SECTION', 'RECTANGLE'])
+    const [frame] = page.children[0].children
+    assert.deepEqual([frame.id, frame.visible, frame.children], ['2:1', false, undefined])
+    assert.equal(frame.fills, undefined)
+    assert.equal(frame.characters, undefined)
+    assert.deepEqual(frame.absoluteBoundingBox, { x: 10, y: 20, width: 800, height: 600 })
+  })
+
+  it('writes what the structure view reads, leaving out Figma\'s defaults', async () => {
+    const figma = new FakeFigma()
+    const { frame } = sampleDocument(figma)
+    figma.styles.set('S:abc,', { key: 'abc', name: 'Brand/Ink', type: 'PAINT', description: 'Body ink' })
+    figma.node('3:1').fillStyleId = 'S:abc,'
+    figma.node('3:1').fillStyleId = 'S:abc,'
+    const r = await figma.call('read', { ids: ['2:1'], detail: 'full' })
+    const out = r.document.children[0].children[0].children[0]
+    assert.deepEqual(
+      { ...out, children: undefined },
+      {
+        id: '2:1',
+        name: 'Home',
+        type: 'FRAME',
+        absoluteBoundingBox: { x: 10, y: 20, width: 800, height: 600 },
+        fills: [{ type: 'SOLID', color: { r: 1, g: 1, b: 1, a: 1 } }],
+        cornerRadius: 8,
+        layoutMode: 'VERTICAL',
+        itemSpacing: 12,
+        paddingLeft: 8,
+        paddingRight: 8,
+        paddingTop: 8,
+        paddingBottom: 8,
+        counterAxisAlignItems: 'CENTER',
+        layoutSizingHorizontal: 'FILL',
+        children: undefined,
+      },
+    )
+    const [title, hidden] = out.children
+    assert.deepEqual(title.style, { fontFamily: 'Inter', fontWeight: 700, fontSize: 16, lineHeightPx: 24 })
+    assert.deepEqual(title.fills, [{ type: 'SOLID', opacity: 0.5, color: { r: 0, g: 0, b: 0, a: 1 } }])
+    assert.deepEqual(title.styles, { fill: 'S:abc,' })
+    assert.equal(hidden.visible, false)
+    assert.deepEqual(r.styles, { 'S:abc,': { key: 'abc', name: 'Brand/Ink', styleType: 'FILL', description: 'Body ink' } })
+    assert.equal(frame.children.length, 2)
+  })
+
+  it('names the main component of an instance and its set', async () => {
+    const figma = new FakeFigma()
+    const { frame } = sampleDocument(figma)
+    const set = figma.create('COMPONENT_SET')
+    set.name = 'Button'
+    const main = figma.create('COMPONENT')
+    main.name = 'State=Default'
+    set.appendChild(main)
+    const instance = figma.create('INSTANCE')
+    instance.mainComponent = main
+    frame.appendChild(instance)
+    const r = await figma.call('read', { ids: ['2:1'], detail: 'full' })
+    const inst = r.document.children[0].children[0].children[0].children.at(-1)
+    assert.equal(inst.componentId, main.id)
+    assert.deepEqual(r.components[main.id], { key: undefined, name: 'State=Default', componentSetId: set.id })
+    assert.equal(r.componentSets[set.id].name, 'Button')
+  })
+
+  it('stops at the depth asked for, one level below the node it names', async () => {
+    const figma = new FakeFigma()
+    sampleDocument(figma)
+    const r = await figma.call('read', { ids: ['1:1'], detail: 'full', depth: 1 })
+    const section = r.document.children[0].children[0]
+    assert.deepEqual(section.children.map((c) => [c.id, c.children]), [['2:1', undefined]])
+  })
+
+  it('reads every page, loading each, when no ids are given', async () => {
+    const figma = new FakeFigma()
+    sampleDocument(figma)
+    const r = await figma.call('read', { detail: 'text' })
+    assert.deepEqual(r.document.children.map((p) => p.id), ['0:1', '0:2'])
+    assert.deepEqual([figma.page.loads, figma.otherPage.loads], [1, 1])
   })
 })

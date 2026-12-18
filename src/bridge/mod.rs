@@ -24,7 +24,7 @@ use ws::Socket;
 pub const PORTS: [u16; 10] = [7380, 7381, 7382, 7383, 7384, 7385, 7386, 7387, 7388, 7389];
 
 /// Plugin methods and parameters this kit expects; must equal PROTOCOL in plugin/code.js.
-pub const PROTOCOL: f64 = 3.0;
+pub const PROTOCOL: f64 = 4.0;
 
 /// What the plugin reports about the file it runs in.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -521,7 +521,7 @@ mod tests {
                 let reply = match msg["method"].as_str().unwrap_or_default() {
                     "info" => json!({ "id": msg["id"], "result": {
                         "fileKey": "KEY123", "fileName": "Sample App", "page": { "id": "0:1", "name": "WebApp" },
-                        "user": "Ada", "selection": 2, "pluginVersion": "0.1.0", "protocol": 3
+                        "user": "Ada", "selection": 2, "pluginVersion": "0.1.0", "protocol": 4
                     } }),
                     "echo" => json!({ "id": msg["id"], "result": msg["params"] }),
                     "hang" => continue,

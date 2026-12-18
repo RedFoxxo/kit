@@ -2,7 +2,7 @@
 // The UI iframe holds the WebSocket; this file has no network access.
 const VERSION = '1.0.0'
 // Bump with PROTOCOL in src/bridge/mod.rs whenever methods or their parameters change.
-const PROTOCOL = 3
+const PROTOCOL = 4
 const DEFAULT_FONT = { family: 'Inter', style: 'Regular' }
 /** Selected nodes listed by `info`; the count is always exact. */
 const SELECTION_LIMIT = 50
@@ -257,6 +257,133 @@ function valueText(value, names) {
   return JSON.stringify(value)
 }
 
+// ---- live reads: the document in the shape of Figma's REST file JSON ----
+
+/** Most nodes one read serializes; kit reads over REST instead when a file has more. */
+const READ_LIMIT = 100000
+/** Nodes that hold screens (a `PAGE` is `CANVAS` in REST). */
+const CONTAINER_TYPES = new Set(['PAGE', 'SECTION', 'SLIDE_GRID', 'SLIDE_ROW'])
+const STYLE_ROLES = { fill: 'fillStyleId', stroke: 'strokeStyleId', text: 'textStyleId', effect: 'effectStyleId', grid: 'gridStyleId' }
+const STYLE_TYPES = { PAINT: 'FILL', TEXT: 'TEXT', EFFECT: 'EFFECT', GRID: 'GRID' }
+
+const finite = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+
+function restPaints(list) {
+  if (!Array.isArray(list)) return undefined
+  return list.map((p) => {
+    const paint = { type: p.type }
+    if (p.visible === false) paint.visible = false
+    if (typeof p.opacity === 'number' && p.opacity !== 1) paint.opacity = p.opacity
+    if (p.color) paint.color = { r: p.color.r, g: p.color.g, b: p.color.b, a: 1 }
+    return paint
+  })
+}
+
+/** The text a node carries: text layers, FigJam notes and shapes with text, code blocks. */
+function textOf(n) {
+  if (n.type === 'TEXT') return n.characters
+  if (n.type === 'CODE_BLOCK') return typeof n.code === 'string' ? n.code : undefined
+  if ((n.type === 'STICKY' || n.type === 'SHAPE_WITH_TEXT') && n.text) return n.text.characters
+  return undefined
+}
+
+/** What the structure view reads besides names and sizes. Values Figma leaves out of REST (defaults) are left out here too. */
+async function styleFields(n, ctx) {
+  const out = {}
+  const fills = restPaints(n.fills)
+  if (fills && fills.length) out.fills = fills
+  const strokes = restPaints(n.strokes)
+  if (strokes && strokes.length) {
+    out.strokes = strokes
+    const weight = finite(n.strokeWeight)
+    if (weight !== undefined) out.strokeWeight = weight
+  }
+  const radius = finite(n.cornerRadius)
+  if (radius) out.cornerRadius = radius
+  if (finite(n.opacity) !== undefined && n.opacity !== 1) out.opacity = n.opacity
+  if (Array.isArray(n.effects) && n.effects.length) {
+    out.effects = n.effects.map((e) => {
+      const effect = { type: e.type }
+      if (e.visible === false) effect.visible = false
+      if (finite(e.radius) !== undefined) effect.radius = e.radius
+      return effect
+    })
+  }
+  if (n.layoutMode && n.layoutMode !== 'NONE') {
+    out.layoutMode = n.layoutMode
+    for (const k of ['itemSpacing', 'paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom']) if (finite(n[k])) out[k] = n[k]
+    for (const k of ['primaryAxisAlignItems', 'counterAxisAlignItems']) if (typeof n[k] === 'string' && n[k] !== 'MIN') out[k] = n[k]
+  }
+  for (const k of ['layoutSizingHorizontal', 'layoutSizingVertical']) if (typeof n[k] === 'string' && n[k] !== 'FIXED') out[k] = n[k]
+  if (n.type === 'TEXT') {
+    const style = {}
+    if (n.fontName !== figma.mixed && n.fontName) style.fontFamily = n.fontName.family
+    if (finite(n.fontWeight)) style.fontWeight = n.fontWeight
+    if (finite(n.fontSize)) style.fontSize = n.fontSize
+    const lh = n.lineHeight
+    if (lh && lh !== figma.mixed) {
+      if (lh.unit === 'PIXELS') style.lineHeightPx = lh.value
+      else if (lh.unit === 'PERCENT' && finite(n.fontSize)) style.lineHeightPx = (lh.value / 100) * n.fontSize
+    }
+    out.style = style
+  }
+  const styles = {}
+  for (const [role, prop] of Object.entries(STYLE_ROLES)) {
+    const id = n[prop]
+    if (typeof id === 'string' && id) {
+      styles[role] = id
+      ctx.styleIds.add(id)
+    }
+  }
+  if (Object.keys(styles).length) out.styles = styles
+  if (n.type === 'INSTANCE') {
+    const main = await n.getMainComponentAsync()
+    if (main) {
+      out.componentId = main.id
+      if (!ctx.components[main.id]) {
+        const set = main.parent && main.parent.type === 'COMPONENT_SET' ? main.parent : undefined
+        ctx.components[main.id] = { key: main.key, name: main.name, ...(set ? { componentSetId: set.id } : {}) }
+        if (set) ctx.componentSets[set.id] = { key: set.key, name: set.name }
+      }
+    }
+  }
+  return out
+}
+
+/** One node as REST names it. `levels` is how many levels below it are included (undefined: all). */
+async function restNode(n, ctx, levels) {
+  if (++ctx.count > READ_LIMIT) throw new Error(`more than ${READ_LIMIT} nodes: too many to read live`)
+  const out = { id: n.id, name: n.name, type: n.type === 'PAGE' ? 'CANVAS' : n.type }
+  if (n.visible === false) out.visible = false
+  if (ctx.detail !== 'outline') {
+    const text = textOf(n)
+    if (typeof text === 'string') out.characters = text
+  }
+  const box = n.absoluteBoundingBox
+  if (box) out.absoluteBoundingBox = { x: box.x, y: box.y, width: box.width, height: box.height }
+  if (ctx.detail === 'full') Object.assign(out, await styleFields(n, ctx))
+  const open = levels === undefined || levels > 0
+  const wanted = ctx.detail !== 'outline' || CONTAINER_TYPES.has(n.type)
+  if (open && wanted && 'children' in n) {
+    // With dynamic-page access a page's children are there only after the page is loaded.
+    if (n.type === 'PAGE' && typeof n.loadAsync === 'function') await n.loadAsync()
+    out.children = []
+    for (const child of n.children) out.children.push(await restNode(child, ctx, levels === undefined ? undefined : levels - 1))
+  }
+  return out
+}
+
+/** Names and types of the style ids the nodes used. */
+async function restStyles(ids) {
+  const styles = {}
+  for (const id of ids) {
+    const style = await figma.getStyleByIdAsync(id)
+    if (style) styles[id] = { key: style.key, name: style.name, styleType: STYLE_TYPES[style.type] || style.type, description: style.description || '' }
+  }
+  return styles
+}
+
+
 const methods = {
   async info() {
     const selection = figma.currentPage.selection
@@ -351,6 +478,56 @@ const methods = {
         .filter((v) => v.variableCollectionId === c.id)
         .map((v) => ({ name: v.name, type: v.resolvedType, values: c.modes.map((m) => valueText(v.valuesByMode[m.modeId], names)) })),
     }))
+  },
+  /**
+   * The document as REST file JSON, so kit reads it like a downloaded file. `detail`: `pages`
+   * (page names only), `outline` (screens, no contents), `text` (names, sizes and text) or
+   * `full` (everything the structure view reads). `ids` limits it to those nodes, each with
+   * the chain of parents above it; without them every page is read. `depth` counts levels below each node.
+   */
+  async read({ ids, detail = 'full', depth }) {
+    const ctx = { detail, count: 0, styleIds: new Set(), components: {}, componentSets: {} }
+    const document = { id: figma.root.id, name: figma.root.name, type: 'DOCUMENT', children: [] }
+    if (detail === 'pages') {
+      document.children = figma.root.children.map((p) => ({ id: p.id, name: p.name, type: 'CANVAS' }))
+    } else if (!ids) {
+      for (const page of figma.root.children) document.children.push(await restNode(page, ctx, depth))
+    } else {
+      const nodes = []
+      for (const id of ids) {
+        const n = await figma.getNodeByIdAsync(id)
+        if (n && !n.removed) nodes.push(n)
+      }
+      const inside = (n, of) => {
+        for (let up = n.parent; up; up = up.parent) if (up === of) return true
+        return false
+      }
+      // A node inside another requested node is part of that one's subtree.
+      const tops = nodes.filter((n, i) => nodes.indexOf(n) === i && !nodes.some((other) => other !== n && inside(n, other)))
+      const placed = new Map([[figma.root.id, document]])
+      for (const n of tops) {
+        const page = pageOf(n)
+        if (page && typeof page.loadAsync === 'function') await page.loadAsync()
+        let entry = await restNode(n, ctx, depth)
+        for (let up = n.parent; up; up = up.parent) {
+          const known = placed.get(up.id)
+          if (known) {
+            known.children.push(entry)
+            break
+          }
+          const parent = { id: up.id, name: up.name, type: up.type === 'PAGE' ? 'CANVAS' : up.type, children: [entry] }
+          if (up.visible === false) parent.visible = false
+          placed.set(up.id, parent)
+          entry = parent
+        }
+      }
+    }
+    const answer = { name: figma.root.name, document }
+    const styles = await restStyles(ctx.styleIds)
+    if (Object.keys(styles).length) answer.styles = styles
+    if (Object.keys(ctx.components).length) answer.components = ctx.components
+    if (Object.keys(ctx.componentSets).length) answer.componentSets = ctx.componentSets
+    return answer
   },
   async exec({ code }) {
     const run = new Function('figma', `return (async () => {\n${code}\n})()`)
