@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use indexmap::IndexMap;
 
 use crate::figma::Clock;
-use crate::figma::http::{Http, Res, fail, get_json, parse};
+use crate::figma::http::{Fail, Http, Res, fail, get_json};
 use crate::figma::types::{ComponentMeta, FileResponse, MetaResponse, Node, StyleMeta};
 use crate::format::js;
 
@@ -21,6 +21,8 @@ pub struct FigmaFile {
     pub last_modified: String,
     /// True when edits made through the plugin are not in this REST snapshot yet.
     pub stale: bool,
+    /// Why this is not the newest version, when Figma could not be asked for it.
+    pub notice: Option<String>,
     pub styles: IndexMap<String, StyleMeta>,
     pub components: IndexMap<String, ComponentMeta>,
     pub component_sets: IndexMap<String, ComponentMeta>,
@@ -40,6 +42,7 @@ impl FigmaFile {
             version: raw.version,
             last_modified: raw.last_modified,
             stale,
+            notice: None,
             styles: raw.styles.unwrap_or_default(),
             components: raw.components.unwrap_or_default(),
             component_sets: raw.component_sets.unwrap_or_default(),
@@ -132,10 +135,54 @@ impl FigmaFile {
 /// Same version for this long: no request at all.
 const RECHECK_MS: f64 = 60_000.0;
 
+/// How long REST may be expected to lag behind a plugin edit; after that, a version that did not move is the truth.
+const EDIT_GRACE_MS: f64 = 60_000.0;
+
+/// Stack for reading a file: serde recurses once per nesting level and a design can nest deeply.
+const PARSE_STACK: usize = 256 * 1024 * 1024;
+
 struct State {
     memory: HashMap<String, (Arc<FigmaFile>, f64)>,
-    /// Snapshot version as it was before a plugin edit, per file, until REST reports a newer one.
-    edited: HashMap<String, String>,
+    /// Snapshot version as it was before a plugin edit, per file, and when the edit was made, until REST reports a newer one.
+    edited: HashMap<String, (String, f64)>,
+    /// One lock per file: parallel calls on a cold file download it once.
+    loading: HashMap<String, Arc<tokio::sync::Mutex<()>>>,
+}
+
+/// Reads a downloaded file on a thread with room for deep nesting (serde_json's depth limit is off).
+async fn read_file(
+    body: Vec<u8>,
+    key: String,
+    version: Option<String>,
+    stale: bool,
+    write_to: Option<PathBuf>,
+) -> Option<Res<FigmaFile>> {
+    let (send, receive) = tokio::sync::oneshot::channel();
+    let spawned = std::thread::Builder::new()
+        .name("kit-parse".into())
+        .stack_size(PARSE_STACK)
+        .spawn(move || {
+            let read = || -> Res<FigmaFile> {
+                let mut reader = serde_json::Deserializer::from_slice(&body);
+                reader.disable_recursion_limit();
+                let mut raw = <FileResponse as serde::Deserialize>::deserialize(&mut reader)
+                    .and_then(|raw| reader.end().map(|()| raw))
+                    .map_err(|e| fail(0, e.to_string()))?;
+                // Key the snapshot by the version meta reported, so the next check matches it.
+                if let Some(v) = version {
+                    raw.version = v;
+                }
+                if let Some(dir) = write_to {
+                    write_disk(&dir, &raw.version, &body);
+                }
+                Ok(FigmaFile::new(&key, raw, stale))
+            };
+            let _ = send.send(read());
+        });
+    if spawned.is_err() {
+        return Some(Err(fail(0, "could not start a thread to read the file")));
+    }
+    receive.await.ok()
 }
 
 /// Loads files once per version. The cheap `meta` call tells the version; the full
@@ -157,17 +204,40 @@ impl FileStore {
             state: Mutex::new(State {
                 memory: HashMap::new(),
                 edited: HashMap::new(),
+                loading: HashMap::new(),
             }),
         }
     }
 
     pub async fn get(&self, key: &str) -> Res<Arc<FigmaFile>> {
-        let cached = self.state.lock().unwrap().memory.get(key).cloned();
-        if let Some((file, checked)) = &cached
-            && (self.now)() - checked < RECHECK_MS
-        {
-            return Ok(file.clone());
+        if let Some(file) = self.recent(key) {
+            return Ok(file);
         }
+        let lock = self
+            .state
+            .lock()
+            .unwrap()
+            .loading
+            .entry(key.to_string())
+            .or_default()
+            .clone();
+        let _loading = lock.lock().await;
+        // A call that held the lock before us may have loaded it.
+        if let Some(file) = self.recent(key) {
+            return Ok(file);
+        }
+        self.load(key).await
+    }
+
+    /// The file in memory when it was checked less than `RECHECK_MS` ago.
+    fn recent(&self, key: &str) -> Option<Arc<FigmaFile>> {
+        let state = self.state.lock().unwrap();
+        let (file, checked) = state.memory.get(key)?;
+        ((self.now)() - checked < RECHECK_MS).then(|| file.clone())
+    }
+
+    async fn load(&self, key: &str) -> Res<Arc<FigmaFile>> {
+        let cached = self.state.lock().unwrap().memory.get(key).cloned();
 
         let meta = get_json::<MetaResponse>(&*self.http, &format!("/v1/files/{key}/meta")).await;
         // `version` only moves at Figma's save checkpoints; `last_touched_at` moves on every edit. Together they name a snapshot.
@@ -181,15 +251,23 @@ impl FileStore {
         });
         // REST shows plugin edits only after a few seconds; until then it still reports the version from before the edit.
         let behind = {
+            let now = (self.now)();
             let mut state = self.state.lock().unwrap();
-            let behind = version.is_some() && state.edited.get(key) == version.as_ref();
-            if !behind {
+            let waiting = state
+                .edited
+                .get(key)
+                .is_some_and(|(_, at)| now - at < EDIT_GRACE_MS);
+            let behind = waiting
+                && version.is_some()
+                && state.edited.get(key).map(|(v, _)| v) == version.as_ref();
+            // A version that cannot be read right now says nothing about the edit.
+            if !behind && (version.is_some() || !waiting) {
                 state.edited.remove(key);
             }
             behind
         };
 
-        if let Some((file, _)) = cached {
+        if let Some((file, _)) = &cached {
             let unchanged = match &version {
                 None => meta.is_err(),
                 Some(v) => *v == file.version,
@@ -198,11 +276,11 @@ impl FileStore {
                 // Unchanged, or the version cannot be checked right now: keep what we have.
                 let mut state = self.state.lock().unwrap();
                 if let Some(entry) = state.memory.get_mut(key)
-                    && Arc::ptr_eq(&entry.0, &file)
+                    && Arc::ptr_eq(&entry.0, file)
                 {
                     entry.1 = (self.now)();
                 }
-                return Ok(file);
+                return Ok(file.clone());
             }
         }
 
@@ -212,20 +290,35 @@ impl FileStore {
             return Ok(self.settle(key, file));
         }
 
-        let body = self.http.get(&format!("/v1/files/{key}")).await?;
-        let (key_owned, version_owned, dir) = (key.to_string(), version.clone(), self.dir(key));
-        let file = tokio::task::spawn_blocking(move || -> Res<FigmaFile> {
-            let mut raw: FileResponse = parse(&body)?;
-            // Key the snapshot by the version meta reported, so the next check matches it.
-            if let Some(v) = version_owned {
-                raw.version = v;
-            }
-            write_disk(&dir, &raw.version, &body);
-            Ok(FigmaFile::new(&key_owned, raw, behind))
-        })
-        .await
-        .map_err(|e| fail(0, e.to_string()))??;
+        let body = match self.http.get(&format!("/v1/files/{key}")).await {
+            Ok(body) => body,
+            Err(failed) => return self.fall_back(key, cached, failed).await,
+        };
+        let file = read_file(body, key.to_string(), version, behind, Some(self.dir(key)))
+            .await
+            .unwrap_or_else(|| Err(fail(0, "reading the file stopped")))?;
         Ok(self.settle(key, file))
+    }
+
+    /// A newer version could not be downloaded: the version already loaded, with a note, when there is one.
+    async fn fall_back(
+        &self,
+        key: &str,
+        cached: Option<(Arc<FigmaFile>, f64)>,
+        failed: Fail,
+    ) -> Res<Arc<FigmaFile>> {
+        let Some((old, _)) = cached else {
+            return Err(failed);
+        };
+        let Some(mut file) = self.read_disk(key, old.version.clone(), old.stale).await else {
+            return Err(failed);
+        };
+        file.notice = Some(format!(
+            "Figma could not send the newest version ({}); showing version {}.",
+            failed.message, old.version
+        ));
+        // Not kept in memory: the next call asks Figma again.
+        Ok(Arc::new(file))
     }
 
     /// Call after an edit made through the plugin: the next read checks the version
@@ -233,10 +326,11 @@ impl FileStore {
     pub fn forget(&self, key: &str) {
         let mut state = self.state.lock().unwrap();
         if let Some((file, _)) = state.memory.remove(key) {
+            let now = (self.now)();
             state
                 .edited
                 .entry(key.to_string())
-                .or_insert_with(|| file.version.clone());
+                .or_insert_with(|| (file.version.clone(), now));
         }
     }
 
@@ -262,15 +356,11 @@ impl FileStore {
     async fn read_disk(&self, key: &str, version: String, stale: bool) -> Option<FigmaFile> {
         let path = snapshot_path(&self.dir(key), &version);
         let key = key.to_string();
-        tokio::task::spawn_blocking(move || {
-            let body = std::fs::read(path).ok()?;
-            let mut raw: FileResponse = serde_json::from_slice(&body).ok()?;
-            raw.version = version;
-            Some(FigmaFile::new(&key, raw, stale))
-        })
-        .await
-        .ok()
-        .flatten()
+        let body = tokio::task::spawn_blocking(move || std::fs::read(path).ok())
+            .await
+            .ok()
+            .flatten()?;
+        read_file(body, key, Some(version), stale, None).await?.ok()
     }
 }
 
@@ -526,6 +616,79 @@ mod tests {
         assert_eq!(f.frame_of(at).map(|s| f.node(s).id.as_str()), Some("2:1"));
         assert_eq!(f.location(at), "WebApp › Review 2");
         assert_eq!(f.frame_of(f.find("1:1").unwrap()), None);
+    }
+
+    #[tokio::test]
+    async fn downloads_once_when_calls_arrive_together() {
+        let s = Setup::new("together");
+        let files = s.store();
+        let (a, b, c) = tokio::join!(files.get(KEY), files.get(KEY), files.get(KEY));
+        assert!(a.is_ok() && b.is_ok() && c.is_ok());
+        assert_eq!(s.http.count(&file_path()), 1);
+        assert_eq!(s.http.count(&meta()), 1);
+    }
+
+    #[tokio::test]
+    async fn reads_a_file_nested_deeper_than_serde_jsons_default_limit() {
+        let s = Setup::new("deep");
+        let mut node = json!({ "id": "9:9", "name": "Leaf", "type": "TEXT", "characters": "deep" });
+        for depth in 0..300 {
+            node = json!({ "id": format!("8:{depth}"), "name": "Frame", "type": "FRAME", "children": [node] });
+        }
+        let mut file = sample("v1");
+        file["document"]["children"][0]["children"] = json!([node]);
+        s.http.set(file_path(), Ok(file));
+        let f = s.store().get(KEY).await.unwrap();
+        assert!(f.find("9:9").is_some());
+    }
+
+    #[tokio::test]
+    async fn shows_the_loaded_version_when_the_newer_one_cannot_be_downloaded() {
+        let s = Setup::new("fallback");
+        let files = s.store();
+        files.get(KEY).await.unwrap();
+        s.http.set(
+            meta(),
+            Ok(json!({ "file": { "name": "x", "version": "v2" } })),
+        );
+        s.http.set(file_path(), Err("rate limited".into()));
+        s.at(61_000);
+        let old = files.get(KEY).await.unwrap();
+        assert_eq!(old.version, "v1");
+        assert!(old.notice.as_deref().unwrap().contains("rate limited"));
+    }
+
+    #[tokio::test]
+    async fn stops_calling_a_file_stale_once_figma_has_had_time_to_catch_up() {
+        let s = Setup::new("grace");
+        let files = s.store();
+        files.get(KEY).await.unwrap();
+        files.forget(KEY);
+        s.at(1_000);
+        assert!(files.get(KEY).await.unwrap().stale);
+        s.at(90_000);
+        assert!(!files.get(KEY).await.unwrap().stale);
+    }
+
+    #[test]
+    fn reads_nested_values_of_unexpected_types_as_absent() {
+        let raw = json!({
+            "name": "Odd", "version": "1",
+            "document": { "id": "0:0", "type": "DOCUMENT", "children": [
+                { "id": "0:1", "name": "Page", "type": "CANVAS", "children": [
+                    { "id": "1:1", "name": "A", "type": "FRAME", "children": "none", "fills": "mixed",
+                      "strokes": [{ "type": "SOLID", "color": "red" }, 7], "effects": null, "style": "bold",
+                      "absoluteBoundingBox": 5 }
+                ] }
+            ] }
+        });
+        let f = FigmaFile::new(KEY, serde_json::from_value(raw).unwrap(), false);
+        let node = f.node(f.find("1:1").unwrap());
+        assert!(node.fills.is_none() && node.effects.is_none() && node.style.is_none());
+        assert!(node.absolute_bounding_box.is_none());
+        assert_eq!(node.strokes.as_ref().unwrap().len(), 1);
+        assert!(node.strokes.as_ref().unwrap()[0].color.is_none());
+        assert!(f.children(f.find("1:1").unwrap()).is_empty());
     }
 
     #[test]

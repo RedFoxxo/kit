@@ -115,13 +115,16 @@ pub fn file_header(file: &FigmaFile) -> String {
         "{} · key {} · version {} · modified {}",
         file.name, file.key, file.version, file.last_modified
     );
+    let mut head = head;
     if file.stale {
-        format!(
-            "{head}\n! Figma's API does not show your latest plugin edits yet; read again in a few seconds for them."
-        )
-    } else {
-        head
+        head.push_str(
+            "\n! Figma's API does not show your latest plugin edits yet; read again in a few seconds for them.",
+        );
     }
+    if let Some(notice) = &file.notice {
+        head.push_str(&format!("\n! {notice}"));
+    }
+    head
 }
 
 pub const FILE_DESCRIPTION: &str = "Figma file URL or key";

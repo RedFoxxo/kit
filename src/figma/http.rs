@@ -170,9 +170,14 @@ pub struct Network {
 
 impl Network {
     pub fn new() -> Self {
-        Network {
-            client: reqwest::Client::new(),
-        }
+        // No total timeout: a large file download may take minutes. A stalled connection
+        // is what must not hang a tool call (and the refresh lock) for good.
+        let client = reqwest::Client::builder()
+            .connect_timeout(std::time::Duration::from_secs(10))
+            .read_timeout(std::time::Duration::from_secs(60))
+            .build()
+            .unwrap_or_default();
+        Network { client }
     }
 }
 
@@ -230,6 +235,20 @@ impl Transport for Network {
     }
 }
 
+const MAX_RETRIES: u32 = 2;
+/// Longest `Retry-After` (seconds) kit waits out by itself.
+const MAX_RETRY_WAIT: f64 = 10.0;
+
+/// How long to wait before retry number `done + 1`: Figma's `Retry-After`, else 1 s, then 2 s, plus up to 250 ms.
+fn retry_wait(done: u32, retry_after: Option<f64>) -> std::time::Duration {
+    let jitter = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.subsec_millis() % 250) as f64
+        / 1000.0;
+    let base = retry_after.unwrap_or(f64::from(1u32 << done));
+    std::time::Duration::from_secs_f64(base + jitter)
+}
+
 // ---- Figma's API over a transport, with a credential. ----
 
 pub struct Api {
@@ -259,6 +278,14 @@ impl Api {
             .header("retry-after")
             .and_then(|v| v.trim().parse::<f64>().ok())
             .filter(|r| r.is_finite() && *r > 0.0);
+        let plan = [
+            ("X-Figma-Plan-Tier", "plan"),
+            ("X-Figma-Rate-Limit-Type", "seat limit"),
+        ]
+        .iter()
+        .filter_map(|(header, label)| Some(format!("{label}: {}", response.header(header)?)))
+        .collect::<Vec<_>>()
+        .join(", ");
         let body = self.redact(&response.text().await.unwrap_or_default());
         let mut message = js::slice_units(&body, 300).to_string();
         if message.is_empty() {
@@ -276,9 +303,13 @@ impl Api {
                 };
             }
         }
+        let mut message = hint(status, &message, self.auth.label());
+        if status == 429 && !plan.is_empty() {
+            message = format!("{message} [{plan}]");
+        }
         Fail {
             status,
-            message: hint(status, &message, self.auth.label()),
+            message,
             retry_after: retry,
         }
     }
@@ -287,6 +318,7 @@ impl Api {
     /// one is ready, sends it once more.
     async fn call(&self, method: &'static str, path: &str, body: Option<Vec<u8>>) -> Res<Vec<u8>> {
         let mut attempt = 0;
+        let mut waits = 0;
         loop {
             let (name, value) = self.auth.header().await.map_err(|m| fail(401, m))?;
             let mut request = Request {
@@ -321,7 +353,18 @@ impl Api {
                 }
             }
             if !response.ok() {
-                return Err(self.failure(response).await);
+                let failed = self.failure(response).await;
+                // Only reads are repeated, never a change; a long wait is the model's call.
+                if method == "GET"
+                    && waits < MAX_RETRIES
+                    && matches!(failed.status, 429 | 502 | 503 | 504)
+                    && failed.retry_after.is_none_or(|s| s <= MAX_RETRY_WAIT)
+                {
+                    tokio::time::sleep(retry_wait(waits, failed.retry_after)).await;
+                    waits += 1;
+                    continue;
+                }
+                return Err(failed);
             }
             return response.bytes().await.map_err(|e| fail(0, self.redact(&e)));
         }
@@ -402,6 +445,7 @@ fn hint(status: u16, message: &str, credential: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
@@ -511,6 +555,82 @@ mod tests {
         assert_eq!(
             http.get("/v1/files/K").await.unwrap_err().message,
             "Not Found (wrong file key or node id, or FIGMA_TOKEN cannot see the file)"
+        );
+    }
+
+    /// Answers with each response in turn (the last one repeats), counting the requests.
+    struct Sequence(Mutex<Vec<(u16, &'static str)>>, Arc<AtomicUsize>);
+
+    impl Transport for Sequence {
+        fn send(&self, _request: Request) -> BoxFuture<'_, Result<Response, String>> {
+            self.1.fetch_add(1, Ordering::SeqCst);
+            let mut left = self.0.lock().unwrap();
+            let (status, retry) = if left.len() > 1 {
+                left.remove(0)
+            } else {
+                left[0]
+            };
+            let headers: Vec<(&str, &str)> = if retry.is_empty() {
+                vec![]
+            } else {
+                vec![("Retry-After", retry)]
+            };
+            let answer = response(status, "", &headers, Full::body("{}"));
+            Box::pin(async move { Ok(answer) })
+        }
+    }
+
+    fn sequence(steps: Vec<(u16, &'static str)>) -> (Api, Arc<AtomicUsize>) {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let api = Api::new(
+            Arc::new(TokenAuth("figd_secret".into())),
+            "https://api.test",
+            Arc::new(Sequence(Mutex::new(steps), calls.clone())),
+        );
+        (api, calls)
+    }
+
+    #[tokio::test]
+    async fn retries_a_rate_limited_read_after_the_wait_figma_names() {
+        let (http, calls) = sequence(vec![(429, "0.01"), (200, "")]);
+        assert!(http.get("/v1/files/K").await.is_ok());
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    async fn gives_up_after_two_retries_and_on_a_long_wait_and_never_repeats_a_change() {
+        let (http, calls) = sequence(vec![(503, "0.01")]);
+        assert_eq!(http.get("/v1/files/K").await.unwrap_err().status, 503);
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
+
+        let (http, calls) = sequence(vec![(429, "30")]);
+        assert_eq!(http.get("/v1/files/K").await.unwrap_err().status, 429);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+        let (http, calls) = sequence(vec![(429, "0.01")]);
+        let body = serde_json::json!({});
+        assert!(http.post("/v1/files/K/comments", &body).await.is_err());
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn names_the_plan_behind_a_rate_limit() {
+        let http = api(|| {
+            response(
+                429,
+                "",
+                &[
+                    ("Retry-After", "30"),
+                    ("X-Figma-Plan-Tier", "starter"),
+                    ("X-Figma-Rate-Limit-Type", "low"),
+                ],
+                Full::body("{}"),
+            )
+        });
+        let message = http.get("/v1/files/K").await.unwrap_err().message;
+        assert!(
+            message.ends_with("[plan: starter, seat limit: low]"),
+            "{message}"
         );
     }
 }

@@ -22,6 +22,90 @@ fn flag<'de, D: Deserializer<'de>>(d: D) -> Result<Option<bool>, D::Error> {
     Ok(Value::deserialize(d)?.as_bool())
 }
 
+/// An object of type `T`; anything else (or an object that does not fit) reads as absent.
+fn object<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned>(
+    d: D,
+) -> Result<Option<T>, D::Error> {
+    Ok(serde_json::from_value(Value::deserialize(d)?).ok())
+}
+
+/// A list of `T`; anything else reads as absent, and an entry that does not fit is skipped.
+fn list<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned>(
+    d: D,
+) -> Result<Option<Vec<T>>, D::Error> {
+    Ok(match Value::deserialize(d)? {
+        Value::Array(items) => Some(
+            items
+                .into_iter()
+                .filter_map(|v| serde_json::from_value(v).ok())
+                .collect(),
+        ),
+        _ => None,
+    })
+}
+
+/// Child nodes, read straight from the text (no `Value` copy of a whole subtree);
+/// anything but a list reads as absent.
+fn children<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Vec<Node>>, D::Error> {
+    struct Kids;
+
+    impl<'de> serde::de::Visitor<'de> for Kids {
+        type Value = Option<Vec<Node>>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("a list of nodes")
+        }
+
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut seq: A,
+        ) -> Result<Self::Value, A::Error> {
+            let mut out = Vec::new();
+            while let Some(node) = seq.next_element::<Node>()? {
+                out.push(node);
+            }
+            Ok(Some(out))
+        }
+
+        fn visit_map<A: serde::de::MapAccess<'de>>(
+            self,
+            mut map: A,
+        ) -> Result<Self::Value, A::Error> {
+            while map
+                .next_entry::<serde::de::IgnoredAny, serde::de::IgnoredAny>()?
+                .is_some()
+            {}
+            Ok(None)
+        }
+
+        fn visit_bool<E>(self, _: bool) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_i64<E>(self, _: i64) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_u64<E>(self, _: u64) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_f64<E>(self, _: f64) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_str<E>(self, _: &str) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_unit<E>(self) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+    }
+
+    d.deserialize_any(Kids)
+}
+
 /// A string where Figma promises one; anything else reads as empty.
 fn string<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     Ok(text(d)?.unwrap_or_default())
@@ -47,6 +131,7 @@ pub struct Paint {
     pub visible: Option<bool>,
     #[serde(default, deserialize_with = "num")]
     pub opacity: Option<f64>,
+    #[serde(default, deserialize_with = "object")]
     pub color: Option<Color>,
 }
 
@@ -96,17 +181,17 @@ pub struct Node {
     pub name: String,
     #[serde(rename = "type", default, deserialize_with = "string")]
     pub kind: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "children")]
     pub children: Option<Vec<Node>>,
     #[serde(default, deserialize_with = "flag")]
     pub visible: Option<bool>,
     #[serde(default, deserialize_with = "text")]
     pub characters: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "object")]
     pub absolute_bounding_box: Option<Rect>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "list")]
     pub fills: Option<Vec<Paint>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "list")]
     pub strokes: Option<Vec<Paint>>,
     #[serde(default, deserialize_with = "num")]
     pub stroke_weight: Option<f64>,
@@ -114,12 +199,12 @@ pub struct Node {
     pub corner_radius: Option<f64>,
     #[serde(default, deserialize_with = "num")]
     pub opacity: Option<f64>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "object")]
     pub style: Option<TypeStyle>,
     /// Style ids by role (`fill`, `text`, `effect`, `stroke`, `grid`).
     #[serde(default, deserialize_with = "styles")]
     pub styles: Option<Vec<(String, String)>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "list")]
     pub effects: Option<Vec<Effect>>,
     #[serde(default, deserialize_with = "text")]
     pub layout_mode: Option<String>,

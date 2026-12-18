@@ -32,7 +32,8 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 # Figma files are parsed into typed nodes with only the fields kit reads, not kept as JSON trees.
 serde = { version = "1", features = ["derive"] }
 # preserve_order: answers keep the plugin's key order, as JSON.stringify does.
-serde_json = { version = "1", features = ["preserve_order"] }
+# unbounded_depth: a design nested deeper than serde_json's 128 levels still reads.
+serde_json = { version = "1", features = ["preserve_order", "unbounded_depth"] }
 tokio = { version = "1", features = ["rt", "macros", "io-std", "io-util", "net", "sync", "time", "fs"] }
 # Search ignores accents (NFD, then the diacritics dropped).
 unicode-normalization = "0.1"
