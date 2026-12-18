@@ -163,10 +163,10 @@ impl FileStore {
 
     pub async fn get(&self, key: &str) -> Res<Arc<FigmaFile>> {
         let cached = self.state.lock().unwrap().memory.get(key).cloned();
-        if let Some((file, checked)) = &cached {
-            if (self.now)() - checked < RECHECK_MS {
-                return Ok(file.clone());
-            }
+        if let Some((file, checked)) = &cached
+            && (self.now)() - checked < RECHECK_MS
+        {
+            return Ok(file.clone());
         }
 
         let meta = get_json::<MetaResponse>(&*self.http, &format!("/v1/files/{key}/meta")).await;
@@ -197,19 +197,19 @@ impl FileStore {
             if unchanged {
                 // Unchanged, or the version cannot be checked right now: keep what we have.
                 let mut state = self.state.lock().unwrap();
-                if let Some(entry) = state.memory.get_mut(key) {
-                    if Arc::ptr_eq(&entry.0, &file) {
-                        entry.1 = (self.now)();
-                    }
+                if let Some(entry) = state.memory.get_mut(key)
+                    && Arc::ptr_eq(&entry.0, &file)
+                {
+                    entry.1 = (self.now)();
                 }
                 return Ok(file);
             }
         }
 
-        if let Some(v) = &version {
-            if let Some(file) = self.read_disk(key, v.clone(), behind).await {
-                return Ok(self.settle(key, file));
-            }
+        if let Some(v) = &version
+            && let Some(file) = self.read_disk(key, v.clone(), behind).await
+        {
+            return Ok(self.settle(key, file));
         }
 
         let body = self.http.get(&format!("/v1/files/{key}")).await?;

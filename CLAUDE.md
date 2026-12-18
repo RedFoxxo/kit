@@ -39,7 +39,7 @@ These are the reason kit exists. Every change must keep them:
 
 ## Stack
 
-Rust (edition 2024, stable, 1.85 or newer): `tokio` (current-thread runtime;
+Rust (edition 2024, stable, 1.89 or newer): `tokio` (current-thread runtime;
 big files are parsed on a blocking thread), `reqwest` with rustls and ring,
 `ring` (PKCE, WebSocket handshake, random keys), `serde`/`serde_json` (with
 `preserve_order`) and `indexmap`, `regex`, `unicode-normalization`, `base64`,

@@ -113,15 +113,15 @@ pub async fn plugin_for(ctx: &Ctx, file: &str) -> Result<(Arc<Connection>, Strin
 
     let keyless: Vec<&(Arc<Connection>, PluginInfo)> =
         open.iter().filter(|(_, i)| i.file_key.is_none()).collect();
-    if !keyless.is_empty() {
-        if let Ok(loaded) = ctx.files.get(&key).await {
-            let by_name: Vec<_> = keyless
-                .iter()
-                .filter(|(_, i)| i.file_name == loaded.name)
-                .collect();
-            if let [(connection, info)] = by_name.as_slice() {
-                return pick(connection, info);
-            }
+    if !keyless.is_empty()
+        && let Ok(loaded) = ctx.files.get(&key).await
+    {
+        let by_name: Vec<_> = keyless
+            .iter()
+            .filter(|(_, i)| i.file_name == loaded.name)
+            .collect();
+        if let [(connection, info)] = by_name.as_slice() {
+            return pick(connection, info);
         }
     }
 

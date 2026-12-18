@@ -109,15 +109,15 @@ pub fn texts_of(file: &FigmaFile, root: usize) -> Vec<String> {
         if !is_visible(node) {
             continue;
         }
-        if node.kind == "TEXT" {
-            if let Some(chars) = node.characters.as_deref().filter(|c| !c.is_empty()) {
-                let text = clean_text(chars, 300);
-                if !text.is_empty() {
-                    let b = node.absolute_bounding_box.as_ref();
-                    let x = b.and_then(|b| b.x).unwrap_or(0.0);
-                    let y = b.and_then(|b| b.y).unwrap_or(0.0);
-                    found.push((text, x, y));
-                }
+        if node.kind == "TEXT"
+            && let Some(chars) = node.characters.as_deref().filter(|c| !c.is_empty())
+        {
+            let text = clean_text(chars, 300);
+            if !text.is_empty() {
+                let b = node.absolute_bounding_box.as_ref();
+                let x = b.and_then(|b| b.x).unwrap_or(0.0);
+                let y = b.and_then(|b| b.y).unwrap_or(0.0);
+                found.push((text, x, y));
             }
         }
         stack.extend(file.children(at).iter().rev());

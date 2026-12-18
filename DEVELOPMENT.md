@@ -5,7 +5,7 @@ bridge rules. Read it before changing behaviour.
 
 ## Commands
 
-kit is a Rust crate (stable Rust, 1.85 or newer). The plugin tests need
+kit is a Rust crate (stable Rust, 1.89 or newer). The plugin tests need
 Node.js 22.12 or newer, without `npm install`.
 
 ```sh

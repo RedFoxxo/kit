@@ -52,13 +52,13 @@ fn check(root: &Value, schema: &Value, value: &Value, path: &str, problems: &mut
             let Some(items) = value.as_array() else {
                 return problems.push(format!("{at}: expected an array"));
             };
-            if let Some(min) = schema.get("minItems").and_then(Value::as_u64) {
-                if (items.len() as u64) < min {
-                    problems.push(format!(
-                        "{at}: needs at least {min} item{}",
-                        if min == 1 { "" } else { "s" }
-                    ));
-                }
+            if let Some(min) = schema.get("minItems").and_then(Value::as_u64)
+                && (items.len() as u64) < min
+            {
+                problems.push(format!(
+                    "{at}: needs at least {min} item{}",
+                    if min == 1 { "" } else { "s" }
+                ));
             }
             if let Some(item) = schema.get("items") {
                 for (i, v) in items.iter().enumerate() {
@@ -70,31 +70,31 @@ fn check(root: &Value, schema: &Value, value: &Value, path: &str, problems: &mut
             let Some(text) = value.as_str() else {
                 return problems.push(format!("{at}: expected a string"));
             };
-            if let Some(allowed) = schema.get("enum").and_then(Value::as_array) {
-                if !allowed.iter().any(|a| a.as_str() == Some(text)) {
-                    let list: Vec<&str> = allowed.iter().filter_map(Value::as_str).collect();
-                    problems.push(format!("{at}: expected one of {}", list.join(", ")));
-                }
+            if let Some(allowed) = schema.get("enum").and_then(Value::as_array)
+                && !allowed.iter().any(|a| a.as_str() == Some(text))
+            {
+                let list: Vec<&str> = allowed.iter().filter_map(Value::as_str).collect();
+                problems.push(format!("{at}: expected one of {}", list.join(", ")));
             }
-            if let Some(min) = schema.get("minLength").and_then(Value::as_u64) {
-                if (js::units(text) as u64) < min {
-                    problems.push(format!("{at}: must not be empty"));
-                }
+            if let Some(min) = schema.get("minLength").and_then(Value::as_u64)
+                && (js::units(text) as u64) < min
+            {
+                problems.push(format!("{at}: must not be empty"));
             }
         }
         Some("integer") => {
             let Some(n) = value.as_f64().filter(|n| n.fract() == 0.0) else {
                 return problems.push(format!("{at}: expected an integer"));
             };
-            if let Some(min) = schema.get("minimum").and_then(Value::as_f64) {
-                if n < min {
-                    problems.push(format!("{at}: must be at least {}", js::num(min)));
-                }
+            if let Some(min) = schema.get("minimum").and_then(Value::as_f64)
+                && n < min
+            {
+                problems.push(format!("{at}: must be at least {}", js::num(min)));
             }
-            if let Some(max) = schema.get("maximum").and_then(Value::as_f64) {
-                if n > max {
-                    problems.push(format!("{at}: must be at most {}", js::num(max)));
-                }
+            if let Some(max) = schema.get("maximum").and_then(Value::as_f64)
+                && n > max
+            {
+                problems.push(format!("{at}: must be at most {}", js::num(max)));
             }
         }
         Some("boolean") if !value.is_boolean() => {

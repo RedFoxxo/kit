@@ -84,9 +84,7 @@ async fn serve() {
         eprintln!("{message}");
         std::process::exit(1);
     });
-    rustls::crypto::ring::default_provider()
-        .install_default()
-        .expect("no other TLS provider is installed");
+    install_tls();
 
     let net: Arc<dyn Transport> = Arc::new(Network::new());
     let (auth, oauth): (Arc<dyn Auth>, Option<Arc<OAuth>>) = match config.credentials {
@@ -136,4 +134,13 @@ async fn serve() {
     let tools = Arc::new(tools::tools(oauth.is_some()));
     eprintln!("kit: ready on stdio");
     mcp::serve(ctx, tools).await;
+}
+
+/// ring builds for every release target with only a C compiler. rustls marks it deprecated for
+/// lacking post-quantum key exchange; moving to aws-lc-rs for that is a separate decision.
+#[allow(deprecated)]
+fn install_tls() {
+    rustls::crypto::ring::default_provider()
+        .install_default()
+        .expect("no other TLS provider is installed");
 }

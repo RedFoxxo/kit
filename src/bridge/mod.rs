@@ -258,10 +258,10 @@ impl ws::Handler for Shared {
         lock(&self.connections).push(connection.clone());
         let asking = connection.clone();
         tokio::spawn(async move {
-            if let Ok(answer) = asking.request("info", json!({}), INFO_TIMEOUT).await {
-                if let Ok(info) = serde_json::from_value(answer) {
-                    asking.set_info(info);
-                }
+            if let Ok(answer) = asking.request("info", json!({}), INFO_TIMEOUT).await
+                && let Ok(info) = serde_json::from_value(answer)
+            {
+                asking.set_info(info);
             }
         });
         connection
