@@ -12,6 +12,43 @@ server handshake. The kit bridge plugin has its own `PROTOCOL` number
   `server/discover` what the server supports. Clients of 2025-11-25 and
   earlier keep the `initialize` handshake as before. The server no longer
   claims `tools.listChanged`, which it never sent.
+- **Cancelled calls stop.** `notifications/cancelled` aborts the running tool
+  call and sends no answer.
+- **The bridge key never travels.** kit and the plugin prove they hold it with
+  a keyed hash over fresh nonces; a program that listens on a bridge port first
+  can no longer capture the key or drive the plugin. Silent connections are
+  dropped after 10 s and at most 16 wait at once. **Run `kit plugin` and
+  relaunch the plugin**: a copy that still puts the key in the address is
+  refused and `read_bridge` says so. The plugin window's hint says `kit plugin`
+  (it still said the 1.x `npx` command).
+- **Slides and FigJam files can be read.** Slides are listed and found as
+  screens, notes, shapes with text and code blocks show in outlines, and the
+  text of any node that has text is read and searched. Write tools on those
+  files say the plugin does not run there.
+- **Fewer wrong "stale" answers.** A plugin change that changed nothing (an
+  `exec_run` that only reads, an edit where every item failed) no longer marks
+  reads as behind Figma's API, and the mark expires after a minute.
+- **Calls are more robust against Figma.** Connections time out instead of
+  hanging; reads retry twice on a rate limit or a 5xx (honouring
+  `Retry-After` up to 10 s); a 429 names the plan and seat type when Figma says
+  them; a download that fails shows the version already loaded, with a note;
+  parallel calls on one file download it once; deeply nested designs read
+  instead of failing with "recursion limit exceeded"; fields of unexpected
+  types inside nodes read as absent.
+- **Plugin requests run one at a time**, so overlapping calls keep their own
+  selection and undo step; `exec_run` code that throws still ends its undo
+  step; selecting a node on another page no longer fails a finished edit;
+  `parent` applies before `x` and `y`.
+- **Write tools take node URLs** and refuse anything that is not an id before
+  sending. `write_comment` without a node no longer downloads the file.
+  `exec_run`'s description says it reads and changes the whole file.
+- **Smaller fixes.** A page past the end answers `[no more lines; N total]`;
+  `read_search` skips layers inside hidden parents; renders are cached with an
+  atomic write; `write_comment` is no longer marked destructive; a refused
+  refresh (403, or the app's own credentials) keeps the shared sign-in; the
+  missing-credentials hint lists `file_comments:write`.
+- **Release files carry build attestations.** Check one with
+  `gh attestation verify kit-linux-x64 --repo RedFoxxo/kit`.
 
 ## 2.1.1 — 2026-12-04
 

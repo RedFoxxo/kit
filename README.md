@@ -85,12 +85,12 @@ the plugin.
 
 | Variable | Effect |
 |---|---|
-| `KIT_VERSION` | Install a given release, e.g. `KIT_VERSION=2.0.0` |
+| `KIT_VERSION` | Install a given release, e.g. `KIT_VERSION=2.1.1` |
 | `KIT_INSTALL_DIR` | Install into another folder |
 | `KIT_NO_MODIFY_PATH=1` | Leave your `PATH` alone |
 
-For example `curl -fsSL …/install.sh | KIT_VERSION=2.0.0 sh`, or in
-PowerShell `$env:KIT_VERSION = '2.0.0'` before `irm … | iex`.
+For example `curl -fsSL …/install.sh | KIT_VERSION=2.1.1 sh`, or in
+PowerShell `$env:KIT_VERSION = '2.1.1'` before `irm … | iex`.
 
 ### Claude Desktop
 
@@ -117,11 +117,21 @@ on your `PATH` and rename it to `kit` (`kit.exe` on Windows):
 On Linux and macOS, make it executable: `chmod +x kit`. On macOS, a file
 downloaded with a browser also needs `xattr -d com.apple.quarantine kit` once.
 
+🔏 **Verify a download.** Every release file (`kit-*` and `kit.mcpb`) carries a
+signed build attestation made by this repository's release workflow:
+
+```sh
+gh attestation verify kit-linux-x64 --repo RedFoxxo/kit
+```
+
+`SHA256SUMS` in the release checks the bytes; the attestation also shows which
+workflow built them.
+
 ### From source or Docker
 
 - 🦀 With Rust: `cargo install kit-mcp --locked` (the crate is `kit-mcp`; the
   program is `kit`), or
-  `cargo install --git https://github.com/RedFoxxo/kit --tag v2.0.0 --locked`.
+  `cargo install --git https://github.com/RedFoxxo/kit --tag v2.1.1 --locked`.
 - 🐳 Docker: `docker build -t kit .` in a clone, then
   `docker run -i --rm -e FIGMA_TOKEN kit`. Reading works; the bridge for edits
   needs kit on the machine running Figma.
@@ -299,8 +309,10 @@ every kit session running on the machine.
 the file named in the call; kit never guesses between open files.
 
 The plugin proves itself with a key from `~/.kit/bridge.key` (readable by you
-only) that `kit plugin` writes into its copy, and kit refuses connections
-without it, from websites, and for other host names. After updating kit, run
+only) that `kit plugin` writes into its copy. The key is never sent: kit and the
+plugin each answer the other's challenge with a keyed hash, so nothing that
+listens on a bridge port first can drive the plugin. kit refuses connections
+from websites and for other host names. After updating kit, run
 `kit plugin` again, then close and relaunch the plugin in Figma; `read_bridge`
 also says so when it refused a connection or the plugin is outdated.
 
@@ -430,7 +442,7 @@ Your client sends every listed tool to the model with each request:
 | Path | What |
 |---|---|
 | `~/.kit/auth.json` | The browser sign-in (OAuth tokens), readable by you only |
-| `~/.kit/bridge.key` | The key the kit bridge plugin sends, readable by you only |
+| `~/.kit/bridge.key` | The key the kit bridge plugin proves, readable by you only |
 | `~/.kit/plugin/` | The plugin copy Figma imports |
 | `~/.kit/cache/` | File snapshots and renders per file version (`KIT_CACHE_DIR`) |
 

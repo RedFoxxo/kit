@@ -126,9 +126,7 @@ irm https://raw.githubusercontent.com/RedFoxxo/kit/main/install.ps1 | iex
 Default folders: `~/.local/bin`, or `%LOCALAPPDATA%\Programs\kit` on
 Windows. `KIT_VERSION`, `KIT_INSTALL_DIR` and `KIT_NO_MODIFY_PATH` are a
 contract with the Mamami installer. CI runs both against the latest release
-on Linux, macOS and Windows, twice each. The job skips itself while the
-latest release has no `kit-linux-x64` (the npm-only 1.x releases): remove that
-step and its `if`s once 2.0.0 is out.
+on Linux, macOS and Windows, twice each.
 
 ## Glama
 

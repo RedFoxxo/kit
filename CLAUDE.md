@@ -14,7 +14,7 @@ cannot change nodes.
 kit is generic: it must not mention or depend on any other plugin, tool or
 company workflow.
 
-Status: version 2.0.0, the Rust rewrite of the TypeScript 1.2.1 with the same
+Status: the Rust rewrite of the TypeScript 1.2.1 with the same
 tools and answers. Released as one executable (GitHub Release binaries,
 install scripts, Claude Desktop bundle, crates.io `kit-mcp`); clients run
 `kit`. The Figma plugin in `plugin/` stays JavaScript and is embedded in the
@@ -72,7 +72,10 @@ child first), which is the order `read_search` lists matches in.
 
 Figma files are parsed into typed nodes with only the fields kit reads
 (`figma/types.rs`), so a big file costs memory only for those; a field of an
-unexpected type reads as absent instead of failing the file. The disk cache
+unexpected type reads as absent instead of failing the file (nested ones too).
+Parsing runs on a big-stack thread with serde_json's depth limit off, so deeply
+nested designs read. One download per file at a time (`FileStore` lock per key);
+GET requests retry twice on 429/502/503/504 (`Retry-After` up to 10 s). The disk cache
 keeps the downloaded bytes as they came.
 
 ## Sign-in rules
@@ -97,7 +100,7 @@ keeps the downloaded bytes as they came.
 src/
   main.rs           `kit` (stdio server, starts the bridge), `kit plugin` (writes the embedded plugin with the bridge key to ~/.kit/plugin), `kit doctor`, `kit fix`, --version, --help
   doctor.rs         `kit doctor [--json]` (plugin files, bridge key, sign-in, figma-linux's plugin list) and `kit fix <id>`; figma-linux's settings are copied to a backup before a change
-  mcp.rs            MCP over stdio by hand: initialize (2025-11-25 and earlier) or per-request _meta (2026-07-28), server/discover, ping, tools/list, tools/call (concurrent)
+  mcp.rs            MCP over stdio by hand: initialize (2025-11-25 and earlier) or per-request _meta (2026-07-28), server/discover, ping, tools/list, tools/call (concurrent; `notifications/cancelled` aborts the call and sends no answer)
   schema.rs         arguments checked against the published input schema; unknown names refused
   config.rs         env loading, the home folder, ~/.kit, the bridge key and sign-in paths
   figma/
@@ -119,7 +122,7 @@ src/
                     image props read from files and URLs into base64 for the plugin
     auth.rs         auth_login, registered only with an OAuth app
   bridge/
-    ws.rs           minimal RFC 6455 server: loopback only, loopback Host, origin "null" or none, `?key=` checked, text frames up to 64 MB
+    ws.rs           minimal RFC 6455 server: loopback only, loopback Host, origin "null" or none, 10 s to send the handshake, a `?key=` in the address refused (outdated plugin), text frames up to 64 MB
     mod.rs          ports 7380–7389 (first free), connections, request/response by id with timeout, count of refused handshakes
     setup.rs        bridge_key (~/.kit/bridge.key, created once) and install_plugin (writes the key into ui.html)
     testing.rs      (test) a fake plugin over a real WebSocket, raw handshakes
@@ -145,13 +148,22 @@ tests/plugin/       plugin/code.js run in Node on a fake `figma` (node --test, n
 - `PORTS` in `src/bridge/mod.rs`, `PORTS` in `plugin/ui.html` and
   `devAllowedDomains` in `plugin/manifest.json` must list the same ports (a
   test in `src/bridge/setup.rs` checks both rules).
-- The plugin must send the key from `~/.kit/bridge.key`: origin "null" alone
+- The plugin must hold the key from `~/.kit/bridge.key`: origin "null" alone
   does not identify it, since a sandboxed iframe on any website sends it too.
-  `plugin/ui.html` keeps the placeholder `const KEY = 'KIT_BRIDGE_KEY'`, which
-  `install_plugin` replaces; never commit a real key. The key authenticates
-  the plugin to kit only: whatever listens on the ports first receives it and
-  can drive the plugin, so a local process of another user is out of reach of
-  this check.
+  The key never travels. After the WebSocket opens, kit sends a nonce, the
+  plugin answers with its own nonce and `HMAC-SHA256(key, "plugin:port:kitNonce:pluginNonce")`,
+  and kit answers with `HMAC-SHA256(key, "server:port:pluginNonce:kitNonce")`
+  (`proof` in `src/bridge/mod.rs`, `hmacHex` in `plugin/ui.html`, one shared
+  test vector). Neither side acts on the other's messages before its proof is
+  checked; a connection that has not answered in 10 s is closed, and at most 16
+  wait at once. A plugin copy that still sends `?key=` is refused and counted,
+  so `read_bridge` tells the user to run `kit plugin`. `plugin/ui.html` keeps
+  the placeholder `const KEY = 'KIT_BRIDGE_KEY'`, which `install_plugin`
+  replaces; never commit a real key. A process that listens on a port first
+  never learns the key and cannot drive the plugin.
+- Plugin requests run one at a time (`queue` in `plugin/code.js`), so a call's
+  selection and undo step are its own. `exec_run` ends its undo step even when
+  the code throws.
 - `plugin/code.js` runs inside Figma. `tests/plugin/fake-figma.mjs` runs it in Node
   against a fake `figma` that keeps the rules kit depends on (fonts loaded
   before text changes, removed nodes, variants must be components); still try
@@ -166,8 +178,10 @@ Tool names carry their tier as prefix (`read_`, `write_`, `delete_`, `exec_`,
 `auth_` for kit's own sign-in, which changes no design).
 Clients build approval rules on it, so a tool's prefix must match what it does.
 
-A "screen" is a node directly on a page or in a section that is not a section
-itself (`FigmaFile::frame_of`).
+A "screen" is a node directly on a page or in a section (or slide row) that is
+not a container itself (`FigmaFile::frame_of`). Slides and FigJam files are read
+like design files (slides are screens, notes and shapes with text carry their
+text); the plugin cannot run there, so write tools say so.
 
 ## Tests
 
