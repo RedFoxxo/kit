@@ -24,13 +24,14 @@ mcp-den = "0.1"
 # Keeps Figma's map order (styles, components) as the TypeScript build did.
 indexmap = { version = "2", features = ["serde"] }
 regex = "1.13"
-# ring instead of reqwest's default aws-lc-rs: it builds for every release target with
-# nothing but a C compiler (no cmake or NASM), including static musl Linux builds.
+# rustls-no-provider: kit installs aws-lc-rs itself (see rustls below).
 # gzip: Figma file JSON compresses about tenfold.
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy", "gzip"] }
-# SHA-256 (sign-in PKCE), SHA-1 (WebSocket handshake) and random keys; rustls already builds it.
-ring = "0.17"
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# SHA-256 (sign-in PKCE), SHA-1 (WebSocket handshake), HMAC (bridge challenge) and random keys;
+# the same library rustls uses, so only one crypto library is compiled.
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
+# aws-lc-rs for TLS: prefer-post-quantum puts X25519MLKEM768 first in the key exchange.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 # Figma files are parsed into typed nodes with only the fields kit reads, not kept as JSON trees.
 serde = { version = "1", features = ["derive"] }
 # preserve_order: answers keep the plugin's key order, as JSON.stringify does.

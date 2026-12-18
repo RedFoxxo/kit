@@ -41,8 +41,8 @@ These are the reason kit exists. Every change must keep them:
 ## Stack
 
 Rust (edition 2024, stable, 1.89 or newer): `tokio` (current-thread runtime;
-big files are parsed on a blocking thread), `reqwest` with rustls and ring,
-`ring` (PKCE, WebSocket handshake, random keys), `serde`/`serde_json` (with
+big files are parsed on a blocking thread), `reqwest` with rustls and aws-lc-rs (post-quantum key exchange first),
+`aws-lc-rs` (PKCE, WebSocket handshake, random keys), `serde`/`serde_json` (with
 `preserve_order`) and `indexmap`, `regex`, `unicode-normalization`, `base64`,
 `url`, and `mcp-den` (the shared MCP stdio layer). `src/bridge/ws.rs` is a
 minimal WebSocket server. Add a crate only for a

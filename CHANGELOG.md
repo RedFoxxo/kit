@@ -7,6 +7,11 @@ server handshake. The kit bridge plugin has its own `PROTOCOL` number
 
 ## Unreleased
 
+- **TLS prefers post-quantum key exchange (X25519MLKEM768)** with aws-lc-rs
+  instead of ring; kit's own SHA-256, SHA-1, HMAC and random keys use it too,
+  so one crypto library is compiled. The Linux release binary (glibc build,
+  stripped) grows from 5.9 MB to 8.1 MB. Building from source needs a C
+  compiler (and `musl-tools` for static musl builds).
 - **MCP layer moved to the shared `mcp-den` crate.** No change for clients.
 - **Live reads through the plugin.** With the kit bridge plugin running in the
   file, `read_outline`, `read_frame_text`, `read_search` and `read_structure`

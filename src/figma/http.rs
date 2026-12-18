@@ -766,8 +766,7 @@ mod tests {
 
     fn network_api(base: &str) -> Api {
         // Already installed by another test, or by this one: either is fine.
-        #[allow(deprecated)]
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         Api::new(
             Arc::new(TokenAuth("figd_secret".into())),
             base.to_string(),

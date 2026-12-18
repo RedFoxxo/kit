@@ -3,9 +3,9 @@
 use std::fmt::Write as _;
 use std::io;
 
+use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use ring::rand::{SecureRandom, SystemRandom};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
@@ -85,8 +85,8 @@ impl PluginClient {
         if status(&head) != Some(101) {
             return Err(io::Error::other(format!("handshake refused: {text}")));
         }
-        let hash = ring::digest::digest(
-            &ring::digest::SHA1_FOR_LEGACY_USE_ONLY,
+        let hash = aws_lc_rs::digest::digest(
+            &aws_lc_rs::digest::SHA1_FOR_LEGACY_USE_ONLY,
             format!("{nonce}258EAFA5-E914-47DA-95CA-C5AB0DC85B11").as_bytes(),
         );
         let accept = format!(

@@ -105,7 +105,9 @@ kept).
 Asset names (`kit-linux-x64`, `kit-linux-arm64`, `kit-macos-x64`,
 `kit-macos-arm64`, `kit-windows-x64.exe`, plus `kit.mcpb` and `SHA256SUMS`)
 are a contract with `install.sh`, `install.ps1` and the Mamami installer:
-never rename them. Linux builds are static (musl).
+never rename them. Linux builds are static (musl); aws-lc (TLS) compiles C, so
+the musl jobs install `musl-tools` and build with `CC_<target>=musl-gcc`
+(clang with the host's glibc headers fails to link aws-lc).
 
 Version and name places: `Cargo.toml` (version, crate `kit-mcp`), the
 changelog heading and the tag. `server.json` and `mcpb/manifest.json` carry

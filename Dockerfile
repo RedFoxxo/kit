@@ -8,7 +8,8 @@
 # Browser sign-in (FIGMA_CLIENT_ID, FIGMA_CLIENT_SECRET) and the kit bridge
 # plugin need a loopback port on the host, so they are for a local install.
 FROM rust:1-alpine AS build
-RUN apk add --no-cache musl-dev
+# aws-lc (TLS) compiles C: build-base, cmake and perl.
+RUN apk add --no-cache musl-dev build-base cmake perl
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src

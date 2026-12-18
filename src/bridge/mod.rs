@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use ring::rand::{SecureRandom, SystemRandom};
+use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
@@ -124,8 +124,8 @@ fn same_secret(given: &[u8], expected: &[u8]) -> bool {
 
 /// HMAC-SHA256 of `parts` joined by `:`, as hex. The plugin computes the same in plugin/ui.html.
 pub(crate) fn proof(key: &str, parts: &[&str]) -> String {
-    let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, key.as_bytes());
-    hex(ring::hmac::sign(&key, parts.join(":").as_bytes()).as_ref())
+    let key = aws_lc_rs::hmac::Key::new(aws_lc_rs::hmac::HMAC_SHA256, key.as_bytes());
+    hex(aws_lc_rs::hmac::sign(&key, parts.join(":").as_bytes()).as_ref())
 }
 
 /// One plugin connection.

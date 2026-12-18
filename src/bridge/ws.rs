@@ -368,8 +368,8 @@ fn check(head: &[u8], port: u16) -> Result<String, Refusal> {
     {
         return Err(Refusal::KeyInAddress);
     }
-    let hash = ring::digest::digest(
-        &ring::digest::SHA1_FOR_LEGACY_USE_ONLY,
+    let hash = aws_lc_rs::digest::digest(
+        &aws_lc_rs::digest::SHA1_FOR_LEGACY_USE_ONLY,
         format!("{nonce}{GUID}").as_bytes(),
     );
     Ok(STANDARD.encode(hash.as_ref()))
