@@ -8,6 +8,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::figma::auth::Auth;
+use crate::figma::guard;
 use crate::format::js;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -71,6 +72,9 @@ pub struct Request {
     pub url: String,
     pub headers: Vec<(String, String)>,
     pub body: Option<Vec<u8>>,
+    /// A URL kit did not choose (an image source): only public hosts and loopback,
+    /// every redirect hop checked again (see `figma::guard`).
+    pub guarded: bool,
 }
 
 impl Request {
@@ -80,7 +84,13 @@ impl Request {
             url: url.into(),
             headers: Vec::new(),
             body: None,
+            guarded: false,
         }
+    }
+
+    pub fn guarded(mut self) -> Self {
+        self.guarded = true;
+        self
     }
 
     pub fn header(mut self, name: &str, value: impl Into<String>) -> Self {
@@ -166,7 +176,12 @@ impl Body for Full {
 /// The real network.
 pub struct Network {
     client: reqwest::Client,
+    /// For URLs kit did not choose: follows no redirect by itself and resolves names to public addresses only.
+    guarded: reqwest::Client,
 }
+
+/// Redirect hops kit follows for a guarded request.
+const MAX_REDIRECTS: usize = 5;
 
 impl Network {
     pub fn new() -> Self {
@@ -177,7 +192,50 @@ impl Network {
             .read_timeout(std::time::Duration::from_secs(60))
             .build()
             .unwrap_or_default();
-        Network { client }
+        let guarded = reqwest::Client::builder()
+            .connect_timeout(std::time::Duration::from_secs(10))
+            .read_timeout(std::time::Duration::from_secs(60))
+            .redirect(reqwest::redirect::Policy::none())
+            .dns_resolver(Arc::new(guard::PublicOnly))
+            .build()
+            .unwrap_or_default();
+        Network { client, guarded }
+    }
+
+    /// A GET that follows up to `MAX_REDIRECTS` redirects, checking every hop's address.
+    async fn send_guarded(&self, request: Request) -> Result<reqwest::Response, String> {
+        let mut url = url::Url::parse(&request.url).map_err(|e| format!("not a URL: {e}"))?;
+        for hop in 0..=MAX_REDIRECTS {
+            guard::check_url(&url)?;
+            if let Some(host) = url.host_str()
+                && !matches!(url.host(), Some(url::Host::Ipv4(_) | url::Host::Ipv6(_)))
+            {
+                // Fails early for a name that points at a private address; the resolver repeats the check when connecting.
+                guard::public_addresses(host, url.port_or_known_default().unwrap_or(80)).await?;
+            }
+            let mut builder = self.guarded.get(url.clone());
+            for (name, value) in &request.headers {
+                builder = builder.header(name, value);
+            }
+            let response = builder.send().await.map_err(|e| error_chain(&e))?;
+            if !response.status().is_redirection() {
+                return Ok(response);
+            }
+            let Some(next) = response
+                .headers()
+                .get(reqwest::header::LOCATION)
+                .and_then(|v| v.to_str().ok())
+            else {
+                return Ok(response);
+            };
+            if hop == MAX_REDIRECTS {
+                break;
+            }
+            url = url
+                .join(next)
+                .map_err(|e| format!("bad redirect target: {e}"))?;
+        }
+        Err(format!("more than {MAX_REDIRECTS} redirects"))
     }
 }
 
@@ -210,16 +268,20 @@ fn error_chain(e: &dyn std::error::Error) -> String {
 impl Transport for Network {
     fn send(&self, request: Request) -> BoxFuture<'_, Result<Response, String>> {
         Box::pin(async move {
-            let method = reqwest::Method::from_bytes(request.method.as_bytes())
-                .map_err(|e| e.to_string())?;
-            let mut builder = self.client.request(method, &request.url);
-            for (name, value) in &request.headers {
-                builder = builder.header(name, value);
-            }
-            if let Some(body) = request.body {
-                builder = builder.body(body);
-            }
-            let response = builder.send().await.map_err(|e| error_chain(&e))?;
+            let response = if request.guarded {
+                self.send_guarded(request).await?
+            } else {
+                let method = reqwest::Method::from_bytes(request.method.as_bytes())
+                    .map_err(|e| e.to_string())?;
+                let mut builder = self.client.request(method, &request.url);
+                for (name, value) in &request.headers {
+                    builder = builder.header(name, value);
+                }
+                if let Some(body) = request.body {
+                    builder = builder.body(body);
+                }
+                builder.send().await.map_err(|e| error_chain(&e))?
+            };
             let status = response.status();
             Ok(Response {
                 status: status.as_u16(),
@@ -332,6 +394,7 @@ impl Api {
                     ),
                 ],
                 body: body.clone(),
+                guarded: false,
             };
             if body.is_some() {
                 request
@@ -390,7 +453,7 @@ impl Http for Api {
             };
             let mut response = self
                 .net
-                .send(Request::get(url))
+                .send(Request::get(url).guarded())
                 .await
                 .map_err(|e| fail(0, e))?;
             if !response.ok() {
@@ -632,5 +695,180 @@ mod tests {
             message.ends_with("[plan: starter, seat limit: low]"),
             "{message}"
         );
+    }
+
+    /// A loopback HTTP server: `answer` gets the request path and whether the client accepts gzip,
+    /// and returns a full response. Returns the address and the paths requested so far.
+    async fn serve(
+        answer: impl Fn(&str, bool) -> Vec<u8> + Send + Sync + 'static,
+    ) -> (String, Arc<Mutex<Vec<String>>>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let seen: Arc<Mutex<Vec<String>>> = Arc::default();
+        let log = seen.clone();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut stream, _)) = listener.accept().await else {
+                    return;
+                };
+                let mut head = vec![0u8; 4096];
+                let n = tokio::io::AsyncReadExt::read(&mut stream, &mut head)
+                    .await
+                    .unwrap_or(0);
+                let head = String::from_utf8_lossy(&head[..n]).to_string();
+                let path = head.split(' ').nth(1).unwrap_or("").to_string();
+                let gzip = head.to_ascii_lowercase().contains("accept-encoding: gzip")
+                    || head.to_ascii_lowercase().contains("accept-encoding:")
+                        && head.contains("gzip");
+                log.lock().unwrap().push(path.clone());
+                let reply = answer(&path, gzip);
+                let _ = tokio::io::AsyncWriteExt::write_all(&mut stream, &reply).await;
+            }
+        });
+        (address, seen)
+    }
+
+    fn http_reply(status: &str, headers: &[(&str, String)], body: &[u8]) -> Vec<u8> {
+        let mut out = format!(
+            "HTTP/1.1 {status}\r\ncontent-length: {}\r\nconnection: close\r\n",
+            body.len()
+        );
+        for (k, v) in headers {
+            out.push_str(&format!("{k}: {v}\r\n"));
+        }
+        out.push_str("\r\n");
+        let mut out = out.into_bytes();
+        out.extend_from_slice(body);
+        out
+    }
+
+    /// A gzip stream holding `data` in one stored (uncompressed) deflate block.
+    fn gzip_stored(data: &[u8]) -> Vec<u8> {
+        let mut crc = 0xffff_ffffu32;
+        for &byte in data {
+            crc ^= byte as u32;
+            for _ in 0..8 {
+                crc = if crc & 1 == 1 {
+                    (crc >> 1) ^ 0xedb8_8320
+                } else {
+                    crc >> 1
+                };
+            }
+        }
+        let mut out = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255, 1];
+        out.extend_from_slice(&(data.len() as u16).to_le_bytes());
+        out.extend_from_slice(&(!(data.len() as u16)).to_le_bytes());
+        out.extend_from_slice(data);
+        out.extend_from_slice(&(!crc).to_le_bytes());
+        out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        out
+    }
+
+    fn network_api(base: &str) -> Api {
+        // Already installed by another test, or by this one: either is fine.
+        #[allow(deprecated)]
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        Api::new(
+            Arc::new(TokenAuth("figd_secret".into())),
+            base.to_string(),
+            Arc::new(Network::new()),
+        )
+    }
+
+    #[tokio::test]
+    async fn asks_for_gzip_and_reads_a_compressed_answer() {
+        let (address, _) = serve(|_, gzip| {
+            assert!(gzip, "the request did not offer gzip");
+            http_reply(
+                "200 OK",
+                &[("content-encoding", "gzip".into())],
+                &gzip_stored(br#"{"name":"zipped"}"#),
+            )
+        })
+        .await;
+        let body = network_api(&format!("http://{address}"))
+            .get("/v1/files/K")
+            .await
+            .unwrap();
+        assert_eq!(body, br#"{"name":"zipped"}"#);
+    }
+
+    #[tokio::test]
+    async fn follows_redirects_for_an_image_download_up_to_five_hops() {
+        let (address, seen) = serve(|path, _| match path {
+            "/a" => http_reply("302 Found", &[("location", "/b".into())], b""),
+            "/b" => http_reply("301 Moved", &[("location", "/c.png".into())], b""),
+            _ => http_reply("200 OK", &[("content-type", "image/png".into())], b"PNG"),
+        })
+        .await;
+        let download = network_api("http://unused")
+            .bytes(&format!("http://{address}/a"), 1000)
+            .await
+            .unwrap();
+        assert_eq!(download.data, b"PNG");
+        assert_eq!(*seen.lock().unwrap(), ["/a", "/b", "/c.png"]);
+    }
+
+    #[tokio::test]
+    async fn gives_up_after_five_redirect_hops() {
+        let (address, seen) =
+            serve(|_, _| http_reply("302 Found", &[("location", "/again".into())], b"")).await;
+        let failed = network_api("http://unused")
+            .bytes(&format!("http://{address}/start"), 1000)
+            .await
+            .unwrap_err();
+        assert!(failed.message.contains("redirects"), "{}", failed.message);
+        assert_eq!(seen.lock().unwrap().len(), 6);
+    }
+
+    #[tokio::test]
+    async fn refuses_a_redirect_into_the_private_network_or_the_metadata_address() {
+        for target in [
+            "http://169.254.169.254/latest/meta-data",
+            "http://192.168.1.5/x.png",
+            "http://[fe80::1]/x",
+            "http://[fd00::7]/x",
+        ] {
+            let target = target.to_string();
+            let (address, seen) =
+                serve(move |_, _| http_reply("302 Found", &[("location", target.clone())], b""))
+                    .await;
+            let failed = network_api("http://unused")
+                .bytes(&format!("http://{address}/start"), 1000)
+                .await
+                .unwrap_err();
+            assert!(failed.message.starts_with("refused:"), "{}", failed.message);
+            assert_eq!(seen.lock().unwrap().len(), 1, "followed the redirect");
+        }
+    }
+
+    #[tokio::test]
+    async fn refuses_an_image_url_written_as_a_private_address_without_connecting() {
+        for url in [
+            "http://10.0.0.1/a.png",
+            "https://169.254.169.254/",
+            "http://[::ffff:192.168.0.1]/a",
+            "ftp://example.com/a.png",
+        ] {
+            let failed = network_api("http://unused")
+                .bytes(url, 1000)
+                .await
+                .unwrap_err();
+            assert!(
+                failed.message.starts_with("refused:") || failed.message.contains("not an http"),
+                "{url}: {}",
+                failed.message
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn allows_an_image_on_the_loopback_interface() {
+        let (address, _) = serve(|_, _| http_reply("200 OK", &[], b"PNG")).await;
+        let download = network_api("http://unused")
+            .bytes(&format!("http://{address}/a.png"), 1000)
+            .await
+            .unwrap();
+        assert_eq!(download.data, b"PNG");
     }
 }

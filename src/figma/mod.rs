@@ -1,6 +1,7 @@
 //! Figma's REST API: credentials, requests, references and file snapshots.
 
 pub mod auth;
+pub mod guard;
 pub mod http;
 pub mod refs;
 pub mod store;
