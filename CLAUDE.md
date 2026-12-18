@@ -33,7 +33,8 @@ These are the reason kit exists. Every change must keep them:
   `[more: …; offset=N]` footer, never a cut in the middle of a line.
 - **Pictures last.** `read_render` is the only tool returning an image. It is
   size-capped and states its token cost.
-- **Download once.** `FileStore` checks the version with `/meta` (at most once
+- **Download once.** `read_render` over REST asks only for the node it renders
+  (`FileStore::node_info`); `FileStore` checks the version with `/meta` (at most once
   a minute per file) and downloads the file only when the version changed;
   snapshots and renders are cached on disk by version.
 
@@ -84,6 +85,8 @@ keeps the downloaded bytes as they came.
   never ships one: the user brings their own app.
 - The callback listens on `127.0.0.1:7390` (`CALLBACK_PORT`), outside the
   bridge's 7380–7389; the app's redirect URL must match it exactly.
+- Refresh is `POST /v1/oauth/token` with `grant_type=refresh_token`; only a 404 or
+  an unsupported-grant answer sends kit once to the legacy `/v1/oauth/refresh`.
 - Figma keeps one access token per user and app, and a refresh kills the old
   one. Several kit sessions share `auth.json`: before refreshing, and when
   Figma refuses a token, re-read the file first.
@@ -105,6 +108,7 @@ src/
   config.rs         env loading, the home folder, ~/.kit, the bridge key and sign-in paths
   figma/
     auth.rs         TokenAuth (FIGMA_TOKEN) and OAuth: browser sign-in with PKCE and a loopback callback, shared token file, refresh
+    guard.rs        which addresses an image URL may reach (public and loopback only); the resolver that enforces it at connection time
     http.rs         Transport (the network; tests fake Figma there), Http (what tools call; the replay fakes it), Api: auth header, one retry after a refresh, redaction
     refs.rs         file keys and node ids from URLs
     store.rs        FileStore (version check, disk cache) and FigmaFile (flat node list, parent index, screen of a node)
@@ -116,6 +120,7 @@ src/
     mod.rs          Ctx, tool registration, tier check, MCP annotations, the compact tools/list, call
     respond.rs      text and image answers, failures, open_file, resolve_ids, file_header
     plugin.rs       pick the plugin running in the named file (refuses an outdated one), run a change, report it
+    live.rs         live reads: ask the plugin's `read` method, build a FigmaFile from its REST-shaped answer, fall back to REST in the same call
     read.rs         read_outline, read_frame_text, read_search, read_comments, read_structure,
                     read_styles (variables through the plugin), read_render (live through the plugin when it runs in the file), read_bridge (with the selection)
     write.rs        write_props, write_create (nested children, components, variant sets), write_comment (REST), delete_nodes, exec_run;
@@ -161,6 +166,20 @@ tests/plugin/       plugin/code.js run in Node on a fake `figma` (node --test, n
   the placeholder `const KEY = 'KIT_BRIDGE_KEY'`, which `install_plugin`
   replaces; never commit a real key. A process that listens on a port first
   never learns the key and cannot drive the plugin.
+- **Live reads.** `plugin/code.js` `read({ detail, ids, depth })` answers in the
+  shape of Figma's REST file JSON (only the fields `figma/types.rs` reads,
+  Figma's defaults left out), so `FigmaFile::new` and the tools are the same for
+  both sources; the header says `live` (`Source::Live`) instead of version and
+  date. `detail`: `pages` (names, nothing loaded), `outline` (screens, no
+  contents), `text` (search, frame text) or `full` (structure). Only the pages
+  of the requested nodes are loaded (`loadAsync`), each node comes with the
+  chain of parents above it, and more than `READ_LIMIT` nodes is an error.
+  `tools/live.rs` falls back to REST for *every* failure (no bridge, plugin in
+  another file, outdated, timeout `Ctx.live_timeout`, plugin error or closure,
+  an answer that does not parse). A new tool that reads a file should go
+  through `live::open` when the plugin can serve it, and its live answer must
+  equal its REST answer (`tools/live.rs` tests compare them on the fixtures).
+  The plugin's parameters belong to `PROTOCOL`.
 - Plugin requests run one at a time (`queue` in `plugin/code.js`), so a call's
   selection and undo step are its own. `exec_run` ends its undo step even when
   the code throws.
@@ -169,7 +188,10 @@ tests/plugin/       plugin/code.js run in Node on a fake `figma` (node --test, n
   before text changes, removed nodes, variants must be components); still try
   a change by hand in a scratch file before relying on it.
 - The plugin has no file or network access: the server reads images and sends
-  their bytes.
+  their bytes. An image URL is fetched through `Network`'s guarded client
+  (`figma/guard.rs`): http(s) only, public hosts and loopback, no private,
+  link-local, unique-local or metadata address, at most 5 redirects with every
+  hop checked, names resolved by kit itself so rebinding is refused.
 - Figma runs plugin code on its main thread: one call that creates hundreds of
   nodes can take over a minute. Requests time out after 120 s, but the work
   may still finish; the timeout message says to check the file before retrying.
@@ -197,7 +219,7 @@ into `transcripts.json` by hand (the TypeScript recorder is gone).
 Unit tests sit next to the code: sign-in (`figma/auth.rs`) against a fake
 `Transport` with a temporary `auth.json` and a real loopback callback, one
 port per test in 47395–47449 (a started sign-in holds its port); the bridge
-(`bridge/`) with a fake plugin on ports 47380–47389; the replay on 47500+,
+(`bridge/`) with a fake plugin on ports 47380–47389; live reads (`tools/live.rs`) on 47450–47479; the replay on 47500+,
 one per scenario. Tests run in parallel threads of one process: keep the
 ranges apart.
 Plugin tests (`node --test 'tests/plugin/*.test.mjs'`) run `plugin/code.js`

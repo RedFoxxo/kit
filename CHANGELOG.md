@@ -7,6 +7,27 @@ server handshake. The kit bridge plugin has its own `PROTOCOL` number
 
 ## Unreleased
 
+- **Live reads through the plugin.** With the kit bridge plugin running in the
+  file, `read_outline`, `read_frame_text`, `read_search` and `read_structure`
+  read the open file from Figma itself: no download, no REST rate limit, edits
+  show at once, and only the pages a call needs are loaded. The first line of the
+  answer ends with `· live`. Anything that goes wrong (no bridge, no plugin in
+  that file, a closed plugin, a timeout of 60 s, an error) reads over REST in the
+  same call, as before. The plugin protocol is now 4: **run `kit plugin` and
+  relaunch the plugin** (an older copy still edits nothing and is refused with
+  that hint; reads fall back to REST).
+- **`read_render` over REST no longer downloads the file** to find one node's
+  size: it asks Figma for that node only (`/nodes?depth=0`) unless the file is
+  already loaded.
+- **Image URLs are checked.** `image` sources may be public hosts or loopback;
+  private-network, link-local, unique-local and metadata addresses are refused,
+  redirects are followed up to 5 hops and each hop is checked.
+- **OAuth refresh uses `POST /v1/oauth/token`** (`grant_type=refresh_token`, Basic
+  client auth), falling back once to the legacy `/v1/oauth/refresh` when the
+  endpoint answers 404 or an unsupported-grant error.
+- **Smaller downloads, faster search.** Requests accept gzip (Figma files
+  compress about tenfold); search text is folded once per loaded file instead
+  of on every call.
 - **MCP 2026-07-28.** Clients of the new stateless revision work: they skip
   the handshake, name their version in each request's `_meta`, and can ask
   `server/discover` what the server supports. Clients of 2025-11-25 and

@@ -435,6 +435,23 @@ Your client sends every listed tool to the model with each request:
   file; an outdated plugin is refused with instructions to update it.
 - 🖼️ **kit reads images for the plugin,** which has no file or network
   access: PNG, JPEG or GIF, up to 20 MB, from a file path or an http(s) URL.
+  An image URL may point at the public internet or at your own machine
+  (`localhost`); kit refuses private network addresses (10.x, 172.16–31.x,
+  192.168.x), link-local ones (169.254.x.x, fe80::), unique-local ones (fc00::/7)
+  and cloud metadata addresses, follows at most 5 redirects and checks every
+  hop. Names are resolved by kit itself, so a name that answers with a private
+  address is refused too (behind an HTTP proxy only addresses written in the URL
+  can be checked).
+- ⚡ **Live reads.** When the kit bridge plugin runs in the file, `read_outline`,
+  `read_frame_text`, `read_search` and `read_structure` take their data from
+  the open file through the plugin: nothing is downloaded, Figma's rate limits
+  are not used, unsaved and just-made edits show at once, and only the pages
+  the call needs are loaded in Figma. The answer's first line ends with `· live`
+  instead of `· version … · modified …`; everything below it has the same
+  format as a REST answer. If the bridge is off, the plugin runs in another
+  file, is outdated, closes, takes more than 60 seconds or fails, the same call
+  reads over REST as before. `read_styles` (styles, components) and
+  `read_comments` still use REST; `read_render` was already live.
 - ✋ **Unknown argument names are refused** instead of ignored.
 
 ### 📁 Files kit keeps
@@ -450,8 +467,8 @@ Your client sends every listed tool to the model with each request:
 
 - Editing needs Figma desktop with the kit bridge plugin running in the file;
   reading and comments work without it.
-- Figma's API shows plugin edits a few seconds late; reads made in that window
-  say so.
+- Figma's API shows plugin edits a few seconds late; REST reads made in that
+  window say so. Live reads (plugin running in the file) do not have the delay.
 - Variables are read through the plugin: Figma's REST variables API needs an
   Enterprise plan.
 - Figma rate-limits file downloads. kit asks for the file's version (a cheap
