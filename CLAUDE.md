@@ -196,7 +196,7 @@ into `transcripts.json` by hand (the TypeScript recorder is gone).
 
 Unit tests sit next to the code: sign-in (`figma/auth.rs`) against a fake
 `Transport` with a temporary `auth.json` and a real loopback callback, one
-port per test in 47395–47419 (a started sign-in holds its port); the bridge
+port per test in 47395–47449 (a started sign-in holds its port); the bridge
 (`bridge/`) with a fake plugin on ports 47380–47389; the replay on 47500+,
 one per scenario. Tests run in parallel threads of one process: keep the
 ranges apart.

@@ -573,8 +573,21 @@ impl Inner {
         if stored.access_token != stale {
             return true;
         }
-        let params = [("refresh_token", stored.refresh_token.as_str())];
-        let tokens = match self.token_call("/v1/oauth/refresh", &params).await {
+        let refresh_token = stored.refresh_token.as_str();
+        let params = [
+            ("grant_type", "refresh_token"),
+            ("refresh_token", refresh_token),
+        ];
+        let mut result = self.token_call("/v1/oauth/token", &params).await;
+        if let Err((status, message)) = &result
+            && refresh_grant_unsupported(*status, message)
+        {
+            // Figma moved refresh to /v1/oauth/token in 2025; the old endpoint serves older setups.
+            result = self
+                .token_call("/v1/oauth/refresh", &[("refresh_token", refresh_token)])
+                .await;
+        }
+        let tokens = match result {
             Ok(tokens) => tokens,
             Err((status, message)) => {
                 if refresh_token_is_dead(status, &message) {
@@ -619,6 +632,7 @@ impl Inner {
                 ),
             ],
             body: Some(body.into_bytes()),
+            guarded: false,
         };
         let failed = |message: String| (0, self.redact(&message));
         let response = self.opts.net.send(request).await.map_err(failed)?;
@@ -729,6 +743,14 @@ fn bind_error(port: u16, error: &io::Error) -> String {
     }
 }
 
+/// Whether the token endpoint does not know the refresh grant (kit then tries the legacy endpoint once).
+fn refresh_grant_unsupported(status: u16, message: &str) -> bool {
+    let message = message.to_ascii_lowercase();
+    status == 404
+        || (matches!(status, 400 | 405 | 501)
+            && (message.contains("unsupported_grant") || message.contains("unsupported grant")))
+}
+
 /// Whether Figma's refusal of a refresh means the refresh token is dead, so only a new sign-in
 /// helps. Busy answers (408, 429, 5xx), a 403 (a proxy or firewall in the way) and a refusal of
 /// the app's own credentials (a wrong or changed client secret) leave the sign-in alone: the
@@ -837,7 +859,7 @@ mod tests {
 
     fn port() -> u16 {
         let port = NEXT_PORT.fetch_add(1, Ordering::SeqCst);
-        assert!(port <= 47419, "the auth tests have ports 47395-47419 only");
+        assert!(port <= 47449, "the auth tests have ports 47395-47449 only");
         port
     }
 
@@ -856,6 +878,8 @@ mod tests {
         /// None: the answer leaves out `expires_in`.
         lifetime: Option<u64>,
         refresh_status: Option<u16>,
+        /// The token endpoint answers a refresh with this status and message; the legacy endpoint still works.
+        token_refresh_refusal: Option<(u16, &'static str)>,
         file_status: Option<u16>,
         /// Figma refuses the code exchange with this status.
         token_status: Option<u16>,
@@ -869,6 +893,7 @@ mod tests {
                 issue: Mutex::new(issue.iter().map(|t| t.to_string()).collect()),
                 lifetime: Some(90 * 86400),
                 refresh_status: None,
+                token_refresh_refusal: None,
                 file_status: None,
                 token_status: None,
                 calls: Mutex::new(Vec::new()),
@@ -908,9 +933,20 @@ mod tests {
             self.calls.lock().unwrap().push(Call {
                 path: path.clone(),
                 auth: auth.clone(),
-                body,
+                body: body.clone(),
             });
+            let refreshing = path == "/v1/oauth/token" && body.contains("grant_type=refresh_token");
             match path.as_str() {
+                "/v1/oauth/token" if refreshing => {
+                    match (self.token_refresh_refusal, self.refresh_status) {
+                        (Some((status, message)), _) => answer(status, json!({ "error": message })),
+                        (None, Some(status)) => answer(
+                            status,
+                            json!({ "error": "invalid refresh token refresh-1" }),
+                        ),
+                        (None, None) => answer(200, self.tokens(true)),
+                    }
+                }
                 "/v1/oauth/token" => match self.token_status {
                     Some(status) => answer(
                         status,
@@ -1301,11 +1337,14 @@ mod tests {
         let auth = Arc::new(OAuth::new(options(&temp.file(), &fake)));
 
         api(&auth, &fake).get("/v1/files/KEY").await.unwrap();
-        assert_eq!(fake.paths(), ["/v1/oauth/refresh", "/v1/files/KEY"]);
+        assert_eq!(fake.paths(), ["/v1/oauth/token", "/v1/files/KEY"]);
         let calls = fake.calls();
         let basic = format!("Basic {}", STANDARD.encode("client:shh-secret"));
         assert_eq!(calls[0].auth.as_deref(), Some(basic.as_str()));
-        assert_eq!(calls[0].body, "refresh_token=refresh-1");
+        assert_eq!(
+            calls[0].body,
+            "grant_type=refresh_token&refresh_token=refresh-1"
+        );
         assert_eq!(calls[1].auth.as_deref(), Some("Bearer access-2"));
         let saved = read_json(&temp.file());
         assert_eq!(saved["accessToken"], "access-2");
@@ -1389,7 +1428,7 @@ mod tests {
         assert_eq!(
             fake.paths()
                 .iter()
-                .filter(|p| *p == "/v1/oauth/refresh")
+                .filter(|p| *p == "/v1/oauth/token")
                 .count(),
             1
         );
@@ -1450,6 +1489,54 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn falls_back_once_to_the_legacy_refresh_endpoint_when_the_token_endpoint_lacks_the_grant()
+     {
+        for refusal in [(404, "not found"), (400, "unsupported_grant_type")] {
+            let fake = Arc::new(Fake {
+                token_refresh_refusal: Some(refusal),
+                ..Fake::new(&["access-2"], &["access-2"])
+            });
+            let temp = Temp::new();
+            store(&temp.file(), "access-1", now_ms() - 1.0, "client");
+            let auth = Arc::new(OAuth::new(options(&temp.file(), &fake)));
+
+            api(&auth, &fake).get("/v1/files/KEY").await.unwrap();
+            assert_eq!(
+                fake.paths(),
+                ["/v1/oauth/token", "/v1/oauth/refresh", "/v1/files/KEY"],
+                "{refusal:?}"
+            );
+            assert_eq!(fake.calls()[1].body, "refresh_token=refresh-1");
+            assert_eq!(read_json(&temp.file())["accessToken"], "access-2");
+        }
+    }
+
+    #[tokio::test]
+    async fn does_not_try_the_legacy_endpoint_for_other_refusals() {
+        let fake = Arc::new(Fake {
+            token_refresh_refusal: Some((400, "invalid_client")),
+            ..Fake::new(&["access-1"], &[])
+        });
+        let temp = Temp::new();
+        store(&temp.file(), "access-1", now_ms() - 1.0, "client");
+        let auth = Arc::new(OAuth::new(options(&temp.file(), &fake)));
+
+        api(&auth, &fake).get("/v1/files/KEY").await.unwrap();
+        assert_eq!(fake.paths(), ["/v1/oauth/token", "/v1/files/KEY"]);
+    }
+
+    #[test]
+    fn recognises_a_token_endpoint_without_the_refresh_grant() {
+        assert!(refresh_grant_unsupported(404, "404 Not Found"));
+        assert!(refresh_grant_unsupported(
+            400,
+            r#"400 {"error":"unsupported_grant_type"}"#
+        ));
+        assert!(!refresh_grant_unsupported(400, "400 invalid_grant"));
+        assert!(!refresh_grant_unsupported(500, "500"));
+    }
+
     #[test]
     fn tells_a_dead_refresh_token_from_a_refusal_of_the_apps_own_credentials() {
         assert!(refresh_token_is_dead(400, "400 Invalid refresh token"));
@@ -1503,11 +1590,11 @@ mod tests {
             fake.paths()
         };
 
-        assert_eq!(paths().await, ["/v1/oauth/refresh", "/v1/files/KEY"]);
+        assert_eq!(paths().await, ["/v1/oauth/token", "/v1/files/KEY"]);
         now.fetch_add(1_800_000 - 1, Ordering::SeqCst);
         assert_eq!(paths().await, ["/v1/files/KEY"]);
         now.fetch_add(1, Ordering::SeqCst);
-        assert_eq!(paths().await, ["/v1/oauth/refresh", "/v1/files/KEY"]);
+        assert_eq!(paths().await, ["/v1/oauth/token", "/v1/files/KEY"]);
     }
 
     #[tokio::test]
