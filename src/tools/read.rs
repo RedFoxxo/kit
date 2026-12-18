@@ -1111,7 +1111,13 @@ fn render() -> Tool {
                         }
                     };
                     if private_dir(&dir).is_ok() {
-                        let _ = tokio::fs::write(&path, &download.data).await;
+                        // Written aside and renamed, so a parallel render never reads half a picture.
+                        let aside = path.with_extension(format!("tmp{}", std::process::id()));
+                        if tokio::fs::write(&aside, &download.data).await.is_ok()
+                            && tokio::fs::rename(&aside, &path).await.is_err()
+                        {
+                            let _ = tokio::fs::remove_file(&aside).await;
+                        }
                     }
                     download.data
                 }

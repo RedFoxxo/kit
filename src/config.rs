@@ -73,7 +73,7 @@ pub fn load_config(env: &HashMap<String, String>, kit_dir: &Path) -> Result<Conf
         }
         (None, None, Some(token)) => Credentials::Token(token),
         (None, None, None) => {
-            return Err("kit: set FIGMA_CLIENT_ID and FIGMA_CLIENT_SECRET (a Figma OAuth app, to sign in through the browser), or FIGMA_TOKEN (a personal access token with the scopes file_content:read, file_metadata:read and file_comments:read).".into());
+            return Err("kit: set FIGMA_CLIENT_ID and FIGMA_CLIENT_SECRET (a Figma OAuth app, to sign in through the browser), or FIGMA_TOKEN (a personal access token with the scopes file_content:read, file_metadata:read and file_comments:read, plus file_comments:write for write_comment).".into());
         }
     };
     Ok(Config {

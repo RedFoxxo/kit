@@ -353,7 +353,7 @@ const EXEC_CHARS: usize = 20_000;
 fn exec() -> Tool {
     Tool {
         name: "exec_run",
-        description: "Run JavaScript in the plugin with the full Figma Plugin API (`figma`), for what the other tools cannot do. The body of an async function: `return` a small JSON-serializable value, not nodes. Keep each call small (a few hundred nodes); build big designs in several calls. Needs the kit bridge plugin running in that file (read_bridge).",
+        description: "Run JavaScript in the plugin with the full Figma Plugin API (`figma`), for what the other tools cannot do. It can read and change anything in the file, on every page. The body of an async function: `return` a small JSON-serializable value, not nodes. Keep each call small (a few hundred nodes); build big designs in several calls. Needs the kit bridge plugin running in that file (read_bridge).",
         schema: || {
             json!({
                 "type": "object",

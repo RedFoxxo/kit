@@ -136,7 +136,7 @@ pub fn tools(oauth: bool) -> Vec<Tool> {
 }
 
 /// The `tools/list` answer. Reads are read-only, every design change may destroy
-/// work, and every tool reaches Figma (open world).
+/// work (a comment only adds), and every tool reaches Figma (open world).
 pub fn list(tools: &[Tool]) -> Value {
     let listed: Vec<Value> = tools
         .iter()
@@ -148,7 +148,7 @@ pub fn list(tools: &[Tool]) -> Value {
                 "inputSchema": (t.schema)(),
                 "annotations": {
                     "readOnlyHint": tier == Some(Tier::Read),
-                    "destructiveHint": !matches!(tier, Some(Tier::Read | Tier::Auth)),
+                    "destructiveHint": !matches!(tier, Some(Tier::Read | Tier::Auth)) && t.name != "write_comment",
                     "openWorldHint": true,
                 },
             })
