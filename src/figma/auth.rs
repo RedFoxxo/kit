@@ -428,7 +428,12 @@ impl Inner {
 
     /// Answers one request to the callback port.
     async fn answer(self: Arc<Self>, mut stream: TcpStream, sign_in: Arc<SignIn>) {
-        let Some(target) = read_target(&mut stream).await else {
+        // A client that never finishes its request must not hold the connection open.
+        let Some(target) = tokio::time::timeout(Duration::from_secs(10), read_target(&mut stream))
+            .await
+            .ok()
+            .flatten()
+        else {
             return;
         };
         let query = Url::parse(&self.redirect_uri())
@@ -571,9 +576,8 @@ impl Inner {
         let params = [("refresh_token", stored.refresh_token.as_str())];
         let tokens = match self.token_call("/v1/oauth/refresh", &params).await {
             Ok(tokens) => tokens,
-            Err((status, _)) => {
-                // Refused, not just busy (408, 429): the refresh token is dead and only a new sign-in helps.
-                if (400..500).contains(&status) && status != 408 && status != 429 {
+            Err((status, message)) => {
+                if refresh_token_is_dead(status, &message) {
                     self.forget().await;
                     self.state().expired = true;
                 }
@@ -723,6 +727,17 @@ fn bind_error(port: u16, error: &io::Error) -> String {
     } else {
         format!("Could not wait for the sign-in on port {port}: {error}")
     }
+}
+
+/// Whether Figma's refusal of a refresh means the refresh token is dead, so only a new sign-in
+/// helps. Busy answers (408, 429, 5xx), a 403 (a proxy or firewall in the way) and a refusal of
+/// the app's own credentials (a wrong or changed client secret) leave the sign-in alone: the
+/// file is shared by every kit session, and one misconfigured session must not end the others.
+fn refresh_token_is_dead(status: u16, message: &str) -> bool {
+    let message = message.to_ascii_lowercase();
+    matches!(status, 400 | 401 | 404 | 410)
+        && !message.contains("client")
+        && !message.contains("secret")
 }
 
 /// The request target of an HTTP request (`/callback?code=…`), read up to the end of its head
@@ -1435,10 +1450,21 @@ mod tests {
         }
     }
 
+    #[test]
+    fn tells_a_dead_refresh_token_from_a_refusal_of_the_apps_own_credentials() {
+        assert!(refresh_token_is_dead(400, "400 Invalid refresh token"));
+        assert!(refresh_token_is_dead(401, "401 {\"error\":true}"));
+        assert!(!refresh_token_is_dead(400, "400 invalid_client"));
+        assert!(!refresh_token_is_dead(401, "401 Wrong client secret"));
+        assert!(!refresh_token_is_dead(403, "403 Forbidden"));
+        assert!(!refresh_token_is_dead(429, "429"));
+        assert!(!refresh_token_is_dead(0, "no connection"));
+    }
+
     #[tokio::test]
     async fn keeps_the_sign_in_when_figma_rate_limits_or_fails_the_refresh() {
         let port = port();
-        for status in [429, 408, 500] {
+        for status in [429, 408, 500, 403] {
             let fake = Arc::new(Fake {
                 refresh_status: Some(status),
                 ..Fake::new(&["access-1"], &[])
