@@ -6,11 +6,13 @@
 //! `initialize`; a client of 2026-07-28 or later sends no handshake and names its version in
 //! each request's `_meta`, and gets `resultType`, the server's identity and cache hints back.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::sync::mpsc;
+use tokio::task::AbortHandle;
 
 use crate::tools::{self, Ctx, Tool, respond};
 
@@ -100,6 +102,8 @@ async fn serve_on(
         }
     });
 
+    // Tool calls still running, by request id, so `notifications/cancelled` can stop one.
+    let running: Arc<Mutex<HashMap<String, AbortHandle>>> = Arc::default();
     let mut lines = BufReader::new(input).lines();
     while let Ok(Some(line)) = lines.next_line().await {
         if line.trim().is_empty() {
@@ -109,6 +113,15 @@ async fn serve_on(
             let _ = out.send(error(Value::Null, -32700, "Parse error"));
             continue;
         };
+        // The client no longer wants an answer: stop the call and send none, as the protocol says.
+        if message.get("method").and_then(Value::as_str) == Some("notifications/cancelled") {
+            if let Some(request) = message.pointer("/params/requestId")
+                && let Some(call) = running.lock().unwrap().remove(&request.to_string())
+            {
+                call.abort();
+            }
+            continue;
+        }
         // Notifications (no id) and the client's answers (no method) need nothing back.
         let (Some(method), Some(id)) = (
             message.get("method").and_then(Value::as_str),
@@ -185,13 +198,24 @@ async fn serve_on(
                 };
                 let args = params.get("arguments").cloned().unwrap_or(Value::Null);
                 let (ctx, tools, out) = (ctx.clone(), tools.clone(), out.clone());
+                let key = id.to_string();
+                // A panic in one tool answers that call with an error instead of leaving it unanswered.
+                let run =
+                    tokio::spawn(async move { tools::call(&ctx, &tools, &name, &args).await });
+                running
+                    .lock()
+                    .unwrap()
+                    .insert(key.clone(), run.abort_handle());
+                let running = running.clone();
                 tokio::spawn(async move {
-                    // A panic in one tool answers that call with an error instead of leaving it unanswered.
-                    let run =
-                        tokio::spawn(async move { tools::call(&ctx, &tools, &name, &args).await });
-                    let result = run
-                        .await
-                        .unwrap_or_else(|_| respond::error("kit: internal error"));
+                    let finished = run.await;
+                    running.lock().unwrap().remove(&key);
+                    let result = match finished {
+                        Ok(result) => result,
+                        // Cancelled by the client: no answer.
+                        Err(e) if e.is_cancelled() => return,
+                        Err(_) => respond::error("kit: internal error"),
+                    };
                     let result = if modern {
                         stateless(result.to_json())
                     } else {
@@ -216,6 +240,7 @@ mod tests {
     use crate::figma::http::{BoxFuture, Download, Http, Res, fail};
     use crate::figma::store::FileStore;
     use crate::figma::system_clock;
+    use std::time::Duration;
     use tokio::io::AsyncReadExt;
 
     /// Figma that cannot be reached.
@@ -313,6 +338,65 @@ mod tests {
             called["_meta"][SERVER_INFO_KEY]["version"],
             env!("CARGO_PKG_VERSION")
         );
+    }
+
+    /// Figma whose answers never come.
+    struct Hanging;
+
+    impl Http for Hanging {
+        fn get<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, Res<Vec<u8>>> {
+            Box::pin(std::future::pending())
+        }
+        fn post<'a>(&'a self, _path: &'a str, _body: &'a Value) -> BoxFuture<'a, Res<Vec<u8>>> {
+            Box::pin(std::future::pending())
+        }
+        fn bytes<'a>(&'a self, _url: &'a str, _max: usize) -> BoxFuture<'a, Res<Download>> {
+            Box::pin(std::future::pending())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_call_stops_and_gets_no_answer() {
+        let http: Arc<dyn Http> = Arc::new(Hanging);
+        let ctx = Arc::new(Ctx {
+            files: FileStore::new(
+                http.clone(),
+                std::env::temp_dir().join("kit-mcp-cancel-test"),
+                system_clock(),
+            ),
+            http,
+            bridge: Arc::new(Bridge::off("off in tests".into())),
+            oauth: None,
+        });
+        let tools = Arc::new(tools::tools(false));
+        let key = "Uf0Jb2M1xIqob6m37jDSrH";
+        let (mut client, input) = tokio::io::duplex(1 << 16);
+        let (output, mut written) = tokio::io::duplex(1 << 20);
+        let server = tokio::spawn(serve_on(input, output, ctx, tools));
+        let send = |message: Value| format!("{message}\n");
+        let call = json!({"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"read_outline","arguments":{"file":key}}});
+        client.write_all(send(call).as_bytes()).await.unwrap();
+        // Another call that is not cancelled still answers.
+        let ping = json!({"jsonrpc":"2.0","id":8,"method":"ping"});
+        client.write_all(send(ping).as_bytes()).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        let cancel =
+            json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7}});
+        client.write_all(send(cancel).as_bytes()).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        drop(client);
+        tokio::time::timeout(Duration::from_secs(5), server)
+            .await
+            .expect("the server ends once the cancelled call is gone")
+            .unwrap();
+        let mut text = String::new();
+        written.read_to_string(&mut text).await.unwrap();
+        let answers: Vec<Value> = text
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert_eq!(answers.len(), 1, "{text}");
+        assert_eq!(answers[0]["id"], 8);
     }
 
     #[tokio::test]
