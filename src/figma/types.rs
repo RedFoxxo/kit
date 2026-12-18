@@ -296,6 +296,8 @@ pub struct MetaResponse {
 #[derive(Debug, Default, Deserialize)]
 pub struct MetaFile {
     #[serde(default, deserialize_with = "text")]
+    pub name: Option<String>,
+    #[serde(default, deserialize_with = "text")]
     pub version: Option<String>,
     #[serde(default, deserialize_with = "text")]
     pub last_touched_at: Option<String>,

@@ -214,5 +214,24 @@
       { "call": "write_comment", "args": { "file": "Uf0Jb2M1xIqob6m37jDSrH", "message": "x", "node": "99:9" } },
       { "call": "write_comment", "args": { "file": "Uf0Jb2M1xIqob6m37jDSrH", "message": "Both", "node": "2:3", "replyTo": "13" } }
     ]
+  },
+  {
+    "name": "plugin in the file: a change that changes nothing keeps reads current",
+    "plugin": { "fileKey": "Uf0Jb2M1xIqob6m37jDSrH", "fileName": "Sample App", "protocol": 3 },
+    "steps": [
+      { "call": "read_frame_text", "args": { "file": "Uf0Jb2M1xIqob6m37jDSrH", "ids": ["2:1"] } },
+      { "call": "delete_nodes", "args": { "file": "Uf0Jb2M1xIqob6m37jDSrH", "ids": ["9:9"] } },
+      { "call": "read_frame_text", "args": { "file": "Uf0Jb2M1xIqob6m37jDSrH", "ids": ["2:1"] } }
+    ]
+  },
+  {
+    "name": "write tools: node URLs are accepted, anything else is refused before sending",
+    "plugin": { "fileKey": "Uf0Jb2M1xIqob6m37jDSrH", "fileName": "Sample App", "protocol": 3 },
+    "steps": [
+      { "call": "delete_nodes", "args": { "file": "Uf0Jb2M1xIqob6m37jDSrH", "ids": ["https://www.figma.com/design/Uf0Jb2M1xIqob6m37jDSrH/X?node-id=2-3", "Home"] } },
+      { "call": "write_props", "args": { "file": "Uf0Jb2M1xIqob6m37jDSrH", "edits": [{ "id": "Home", "props": { "name": "x" } }] } },
+      { "call": "write_create", "args": { "file": "Uf0Jb2M1xIqob6m37jDSrH", "parent": "Home", "nodes": [{ "type": "FRAME" }] } },
+      { "call": "delete_nodes", "args": { "file": "Uf0Jb2M1xIqob6m37jDSrH", "ids": ["https://www.figma.com/design/Uf0Jb2M1xIqob6m37jDSrH/X?node-id=2-3"] } }
+    ]
   }
 ]

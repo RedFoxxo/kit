@@ -38,14 +38,12 @@ struct Changed {
     depth: Option<f64>,
 }
 
-/// Why no plugin shows although one may run: kit refused it for a missing or wrong key. Empty when none was refused.
+/// Why no plugin shows although one may run: kit refused a client recently. Empty when it did not.
 pub fn refused_note(bridge: &Bridge) -> String {
-    match bridge.refused() {
-        0 => String::new(),
-        n => format!(
-            " {n} connection{} refused for a missing or wrong key: a plugin copy older than kit's key (or something posing as the plugin). Run `kit plugin`, then close and relaunch the plugin in Figma.",
-            if n == 1 { "" } else { "s" }
-        ),
+    if bridge.refused_recently() {
+        " A connection was refused recently: a plugin copy older than kit's key check, or with another key (or something posing as the plugin). Run `kit plugin`, then close and relaunch the plugin in Figma.".to_string()
+    } else {
+        String::new()
     }
 }
 
@@ -114,11 +112,11 @@ pub async fn plugin_for(ctx: &Ctx, file: &str) -> Result<(Arc<Connection>, Strin
     let keyless: Vec<&(Arc<Connection>, PluginInfo)> =
         open.iter().filter(|(_, i)| i.file_key.is_none()).collect();
     if !keyless.is_empty()
-        && let Ok(loaded) = ctx.files.get(&key).await
+        && let Some(name) = ctx.files.name(&key).await
     {
         let by_name: Vec<_> = keyless
             .iter()
-            .filter(|(_, i)| i.file_name == loaded.name)
+            .filter(|(_, i)| i.file_name == name)
             .collect();
         if let [(connection, info)] = by_name.as_slice() {
             return pick(connection, info);
@@ -149,7 +147,7 @@ pub async fn plugin_for(ctx: &Ctx, file: &str) -> Result<(Arc<Connection>, Strin
     Err(failure(message, None))
 }
 
-/// Runs a change in the plugin and reports it in a few lines. Clears the read cache, which is now stale.
+/// Runs a change in the plugin and reports it in a few lines. Clears the read cache when the file may have changed.
 pub async fn change(ctx: &Ctx, file: &str, method: &str, params: Value) -> ToolResult {
     let (connection, key) = match plugin_for(ctx, file).await {
         Ok(target) => target,
@@ -157,9 +155,15 @@ pub async fn change(ctx: &Ctx, file: &str, method: &str, params: Value) -> ToolR
     };
     let result = match connection.request(method, params, CHANGE_TIMEOUT).await {
         Ok(value) => serde_json::from_value::<PluginChange>(value).unwrap_or_default(),
-        Err(e) => return failure(format!("Plugin error: {e}"), None),
+        Err(e) => {
+            // A timeout or an error may come after part of the work was done.
+            ctx.files.forget(&key);
+            return failure(format!("Plugin error: {e}"), None);
+        }
     };
-    ctx.files.forget(&key);
+    if !result.changed.is_empty() {
+        ctx.files.forget(&key);
+    }
     let verb = match method {
         "delete" => "deleted",
         "create" => "created",

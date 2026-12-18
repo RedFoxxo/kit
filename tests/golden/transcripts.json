@@ -1874,8 +1874,7 @@
           ]
         },
         "http": [
-          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
-          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH"
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta"
         ],
         "plugin": [
           {
@@ -1989,8 +1988,7 @@
           "isError": true
         },
         "http": [
-          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
-          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH"
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta"
         ],
         "plugin": []
       }
@@ -2380,6 +2378,193 @@
           "POST /v1/files/Uf0Jb2M1xIqob6m37jDSrH/comments {\"message\":\"Both\",\"comment_id\":\"13\"}"
         ],
         "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "plugin in the file: a change that changes nothing keeps reads current",
+    "plugin": {
+      "fileKey": "Uf0Jb2M1xIqob6m37jDSrH",
+      "fileName": "Sample App",
+      "protocol": 3
+    },
+    "steps": [
+      {
+        "call": "read_frame_text",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "2:1"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n## 2:1 FRAME \"1. Home\" — WebApp › Review 2\nProssimi allenamenti · Società · Calendario · Apri · Contattaci"
+            }
+          ]
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH"
+        ],
+        "plugin": []
+      },
+      {
+        "call": "delete_nodes",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "9:9"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "0 node(s) deleted in \"Sample App\" (one undo step):\n! 9:9: no node 9:9"
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": [
+          {
+            "method": "delete",
+            "params": {
+              "ids": [
+                "9:9"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "call": "read_frame_text",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "2:1"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Sample App · key Uf0Jb2M1xIqob6m37jDSrH · version v1 · modified 2026-10-14T14:33:37Z\n## 2:1 FRAME \"1. Home\" — WebApp › Review 2\nProssimi allenamenti · Società · Calendario · Apri · Contattaci"
+            }
+          ]
+        },
+        "http": [],
+        "plugin": []
+      }
+    ]
+  },
+  {
+    "name": "write tools: node URLs are accepted, anything else is refused before sending",
+    "plugin": {
+      "fileKey": "Uf0Jb2M1xIqob6m37jDSrH",
+      "fileName": "Sample App",
+      "protocol": 3
+    },
+    "steps": [
+      {
+        "call": "delete_nodes",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "https://www.figma.com/design/Uf0Jb2M1xIqob6m37jDSrH/X?node-id=2-3",
+            "Home"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Not sent: not a node id: Home"
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "write_props",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "edits": [
+            {
+              "id": "Home",
+              "props": {
+                "name": "x"
+              }
+            }
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Not sent: not a node id: Home"
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "write_create",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "parent": "Home",
+          "nodes": [
+            {
+              "type": "FRAME"
+            }
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Not sent: not a node id: Home"
+            }
+          ],
+          "isError": true
+        },
+        "http": [],
+        "plugin": []
+      },
+      {
+        "call": "delete_nodes",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "ids": [
+            "https://www.figma.com/design/Uf0Jb2M1xIqob6m37jDSrH/X?node-id=2-3"
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "1 node(s) deleted in \"Sample App\" (one undo step):\n- 2:3 TEXT \"Gone\""
+            }
+          ]
+        },
+        "http": [],
+        "plugin": [
+          {
+            "method": "delete",
+            "params": {
+              "ids": [
+                "2:3"
+              ]
+            }
+          }
+        ]
       }
     ]
   }

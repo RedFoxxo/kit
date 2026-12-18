@@ -321,6 +321,17 @@ impl FileStore {
         Ok(Arc::new(file))
     }
 
+    /// The file's name, from the loaded snapshot or the cheap `meta` call; no download.
+    pub async fn name(&self, key: &str) -> Option<String> {
+        if let Some((file, _)) = self.state.lock().unwrap().memory.get(key) {
+            return Some(file.name.clone());
+        }
+        let meta = get_json::<MetaResponse>(&*self.http, &format!("/v1/files/{key}/meta"))
+            .await
+            .ok()?;
+        meta.file.name
+    }
+
     /// Call after an edit made through the plugin: the next read checks the version
     /// again and flags a snapshot that is still from before the edit.
     pub fn forget(&self, key: &str) {

@@ -9,7 +9,7 @@ use base64::engine::general_purpose::STANDARD;
 use serde_json::{Map, Value, json};
 
 use crate::figma::http::{Http, parse};
-use crate::figma::refs::parse_node_id;
+use crate::figma::refs::{parse_file_key, parse_node_id};
 use crate::format::js;
 use crate::tools::plugin::{change, plugin_for};
 use crate::tools::respond::{ToolResult, failure, file_arg, open_file, text};
@@ -25,9 +25,9 @@ fn props_arg() -> Value {
     json!({ "type": "object", "description": PROPS_DESCRIPTION })
 }
 
-/// Node ids as the plugin wants them: `80-5478` (URL form) becomes `80:5478`.
-fn plugin_id(id: &str) -> String {
-    id.replace('-', ":")
+/// Node id as the plugin wants it, from an id or a Figma URL: `80-5478` becomes `80:5478`.
+fn plugin_id(id: &str) -> Result<String, String> {
+    parse_node_id(id).ok_or_else(|| format!("not a node id: {id}"))
 }
 
 // ---- images ----
@@ -142,13 +142,18 @@ fn props() -> Tool {
             })
         },
         handler: handler!(|ctx, args| {
-            let edits: Vec<Value> = args
+            let mut edits: Vec<Value> = Vec::new();
+            for e in args
                 .get("edits")
                 .and_then(Value::as_array)
                 .into_iter()
                 .flatten()
-                .map(|e| json!({ "id": plugin_id(e["id"].as_str().unwrap_or("")), "props": e["props"].clone() }))
-                .collect();
+            {
+                match plugin_id(e["id"].as_str().unwrap_or("")) {
+                    Ok(id) => edits.push(json!({ "id": id, "props": e["props"].clone() })),
+                    Err(problem) => return failure(format!("Not sent: {problem}"), None),
+                }
+            }
             change_with_images(ctx, args.str("file"), "props", json!({ "edits": edits })).await
         }),
     }
@@ -215,7 +220,10 @@ fn create() -> Tool {
         handler: handler!(|ctx, args| {
             let mut params = Map::new();
             if let Some(parent) = args.opt_str("parent") {
-                params.insert("parent".into(), json!(plugin_id(parent)));
+                match plugin_id(parent) {
+                    Ok(id) => params.insert("parent".into(), json!(id)),
+                    Err(problem) => return failure(format!("Not sent: {problem}"), None),
+                };
             }
             let nodes: Vec<Value> = args
                 .get("nodes")
@@ -249,19 +257,32 @@ fn comment() -> Tool {
             })
         },
         handler: handler!(|ctx, args| {
-            let f = match open_file(ctx, args.str("file")).await {
-                Ok(f) => f,
-                Err(answer) => return answer,
-            };
             let node = args.opt_str("node").filter(|n| !n.is_empty());
             let reply_to = args.opt_str("replyTo").filter(|r| !r.is_empty());
+            // The file is downloaded only to check a node id against it.
+            let (key, checked) = if node.is_some() && reply_to.is_none() {
+                match open_file(ctx, args.str("file")).await {
+                    Ok(f) => (f.key.clone(), Some(f)),
+                    Err(answer) => return answer,
+                }
+            } else {
+                match parse_file_key(args.str("file")) {
+                    Some(key) => (key, None),
+                    None => {
+                        return failure(
+                            format!("Not a Figma file URL or key: {}", args.str("file")),
+                            None,
+                        );
+                    }
+                }
+            };
             let mut body = Map::new();
             body.insert("message".into(), json!(args.str("message")));
             let mut reply_id = String::new();
             if let Some(r) = reply_to {
                 reply_id = r.strip_prefix('#').unwrap_or(r).to_string();
                 body.insert("comment_id".into(), json!(reply_id));
-            } else if let Some(n) = node {
+            } else if let (Some(n), Some(f)) = (node, &checked) {
                 let Some(id) = parse_node_id(n).filter(|id| f.find(id).is_some()) else {
                     return failure(format!("No node {n} in \"{}\"", f.name), None);
                 };
@@ -273,7 +294,7 @@ fn comment() -> Tool {
             let body = Value::Object(body);
             let posted = match ctx
                 .http
-                .post(&format!("/v1/files/{}/comments", f.key), &body)
+                .post(&format!("/v1/files/{key}/comments"), &body)
                 .await
                 .and_then(|b| parse::<Value>(&b))
             {
@@ -309,12 +330,16 @@ fn delete() -> Tool {
             })
         },
         handler: handler!(|ctx, args| {
-            let ids: Vec<String> = args
+            let ids: Result<Vec<String>, String> = args
                 .strings("ids")
                 .unwrap_or_default()
                 .iter()
                 .map(|id| plugin_id(id))
                 .collect();
+            let ids = match ids {
+                Ok(ids) => ids,
+                Err(problem) => return failure(format!("Not sent: {problem}"), None),
+            };
             change(ctx, args.str("file"), "delete", json!({ "ids": ids })).await
         }),
     }
@@ -362,7 +387,10 @@ fn exec() -> Tool {
                         text(json)
                     }
                 }
-                Err(e) => failure(format!("Plugin error: {e}"), None),
+                Err(e) => {
+                    ctx.files.forget(&key);
+                    failure(format!("Plugin error: {e}"), None)
+                }
             }
         }),
     }
