@@ -1,4 +1,5 @@
-//! A minimal RFC 6455 server: loopback only, text frames, the plugin's key checked.
+//! A minimal RFC 6455 server: loopback only, text frames. Who the client is gets settled
+//! by the bridge above it, with a challenge that never sends the key.
 //! Text messages are all the Figma plugin sends, so there are no extensions or
 //! subprotocols, and kit needs no WebSocket dependency.
 
@@ -22,6 +23,8 @@ const GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_MESSAGE: usize = 64 * 1024 * 1024;
 /// Largest HTTP request head, as Node's default: a handshake is a few hundred bytes.
 const MAX_HEAD: usize = 16 * 1024;
+/// A client has this long to send its handshake; one that stalls is dropped.
+const HEAD_TIMEOUT: Duration = Duration::from_secs(10);
 
 const FORBIDDEN: &[u8] = b"HTTP/1.1 403 Forbidden\r\n\r\n";
 const BAD_REQUEST: &[u8] = b"HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n";
@@ -33,12 +36,12 @@ const WEBSOCKET_ONLY: &[u8] = b"HTTP/1.1 426 Upgrade Required\r\nContent-Type: t
 pub trait Handler: Send + Sync + 'static {
     /// Per-connection state, handed back with each message and on close.
     type Conn: Send + Sync;
-    /// A plugin connected with the key.
-    fn open(&self, socket: Socket) -> Self::Conn;
+    /// A client passed the handshake on `port`; it is not known to be the plugin yet.
+    fn open(&self, socket: Socket, port: u16) -> Self::Conn;
     fn message(&self, conn: &Self::Conn, text: String);
     /// The connection closed, from either side: called once, right away.
     fn close(&self, conn: Self::Conn);
-    /// A loopback client with origin "null" or none, but without the key: an outdated plugin, or a page posing as one.
+    /// A loopback client with origin "null" or none that sent a key in the address: an outdated plugin, or a page posing as one.
     fn refused(&self);
 }
 
@@ -327,14 +330,14 @@ enum Refusal {
     BadRequest,
     NotUpgrade,
     Forbidden,
-    /// Counted: a plugin installed before the key, or a page posing as one.
-    WrongKey,
+    /// Counted: a plugin that still sends its key in the address (it must not travel), or a page posing as one.
+    KeyInAddress,
 }
 
 /// Checks a handshake: its `Sec-WebSocket-Accept` value, or why it is refused.
-/// Websites are refused by origin; a sandboxed iframe, which also sends origin
-/// "null", by the key, which only the user's files hold.
-fn check(head: &[u8], port: u16, key: &str) -> Result<String, Refusal> {
+/// Websites are refused by origin. A sandboxed iframe also sends origin "null": the
+/// bridge tells it from the plugin by a challenge only the key's holder can answer.
+fn check(head: &[u8], port: u16) -> Result<String, Refusal> {
     let request = Request::parse(head).ok_or(Refusal::BadRequest)?;
     if !request.wants_upgrade() {
         return Err(Refusal::NotUpgrade);
@@ -359,13 +362,11 @@ fn check(head: &[u8], port: u16, key: &str) -> Result<String, Refusal> {
         .base_url(Some(&base))
         .parse(request.target)
         .ok();
-    let given = url.as_ref().and_then(|url| {
-        url.query_pairs()
-            .find(|(name, _)| name == "key")
-            .map(|(_, value)| value)
-    });
-    if !given.is_some_and(|given| same_key(given.as_bytes(), key.as_bytes())) {
-        return Err(Refusal::WrongKey);
+    if url
+        .as_ref()
+        .is_some_and(|url| url.query_pairs().any(|(name, _)| name == "key"))
+    {
+        return Err(Refusal::KeyInAddress);
     }
     let hash = ring::digest::digest(
         &ring::digest::SHA1_FOR_LEGACY_USE_ONLY,
@@ -374,38 +375,29 @@ fn check(head: &[u8], port: u16, key: &str) -> Result<String, Refusal> {
     Ok(STANDARD.encode(hash.as_ref()))
 }
 
-/// Compares in constant time, so the answer time does not leak how much of a guess was right.
-fn same_key(given: &[u8], key: &[u8]) -> bool {
-    given.len() == key.len()
-        && std::hint::black_box(
-            given
-                .iter()
-                .zip(key)
-                .fold(0u8, |diff, (a, b)| diff | (a ^ b)),
-        ) == 0
-}
-
 /// One TCP connection: the handshake, then the WebSocket until either side closes it or the server stops.
 async fn serve<H: Handler>(
     stream: TcpStream,
     port: u16,
-    key: Arc<str>,
     handler: Arc<H>,
     mut stop: watch::Receiver<bool>,
 ) {
     let (mut reader, mut writer) = stream.into_split();
     let head = tokio::select! {
-        head = read_head(&mut reader) => head,
+        head = tokio::time::timeout(HEAD_TIMEOUT, read_head(&mut reader)) => match head {
+            Ok(head) => head,
+            Err(_) => return,
+        },
         _ = stop.wait_for(|stop| *stop) => return,
     };
     let outcome = match head {
-        Ok(Some((head, rest))) => match check(&head, port, &key) {
+        Ok(Some((head, rest))) => match check(&head, port) {
             Ok(accept) => Ok((accept, rest)),
             Err(refusal) => Err(match refusal {
                 Refusal::BadRequest => BAD_REQUEST,
                 Refusal::NotUpgrade => WEBSOCKET_ONLY,
                 Refusal::Forbidden => FORBIDDEN,
-                Refusal::WrongKey => {
+                Refusal::KeyInAddress => {
                     handler.refused();
                     FORBIDDEN
                 }
@@ -429,7 +421,7 @@ async fn serve<H: Handler>(
         return;
     }
     let (socket, frames) = Socket::new();
-    let conn = handler.open(socket.clone());
+    let conn = handler.open(socket.clone(), port);
     let reading = async {
         read_frames(reader, rest, &socket, MAX_MESSAGE, |text| {
             handler.message(&conn, text)
@@ -449,7 +441,6 @@ async fn serve<H: Handler>(
 async fn accept_loop<H: Handler>(
     listener: TcpListener,
     port: u16,
-    key: Arc<str>,
     handler: Arc<H>,
     mut stop: watch::Receiver<bool>,
 ) {
@@ -459,7 +450,7 @@ async fn accept_loop<H: Handler>(
         tokio::select! {
             accepted = listener.accept() => {
                 if let Ok((stream, _)) = accepted {
-                    connections.spawn(serve(stream, port, key.clone(), handler.clone(), stopping.clone()));
+                    connections.spawn(serve(stream, port, handler.clone(), stopping.clone()));
                 }
             }
             // Finished connections, so the set does not grow.
@@ -494,8 +485,8 @@ impl Server {
 /// Listens on loopback only: 127.0.0.1, whose bind takes the port or fails,
 /// plus ::1 when available. Accepts upgrades that name a loopback host, come
 /// without an origin or with origin "null" (what a Figma plugin iframe sends),
-/// and carry the key.
-pub async fn listen<H: Handler>(port: u16, key: Arc<str>, handler: Arc<H>) -> io::Result<Server> {
+/// or with origin "null" (what a Figma plugin iframe sends).
+pub async fn listen<H: Handler>(port: u16, handler: Arc<H>) -> io::Result<Server> {
     let v4 = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
     // Browsers may resolve localhost to ::1 first; best effort, IPv4 is enough.
     let v6 = TcpListener::bind((Ipv6Addr::LOCALHOST, port)).await.ok();
@@ -506,7 +497,6 @@ pub async fn listen<H: Handler>(port: u16, key: Arc<str>, handler: Arc<H>) -> io
             tokio::spawn(accept_loop(
                 listener,
                 port,
-                key.clone(),
                 handler.clone(),
                 stopped.clone(),
             ))
@@ -635,22 +625,16 @@ mod tests {
     #[test]
     fn accepts_the_rfc_example_handshake() {
         let head = b"GET /chat?key=k HTTP/1.1\r\nHost: localhost:47000\r\nUpgrade: websocket\r\nConnection: keep-alive, Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+        let plain = b"GET /chat HTTP/1.1\r\nHost: localhost:47000\r\nUpgrade: websocket\r\nConnection: keep-alive, Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
         assert_eq!(
-            check(head, 47000, "k"),
+            check(plain, 47000),
             Ok("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=".to_string())
         );
-        assert_eq!(check(head, 47000, "K"), Err(Refusal::WrongKey));
+        assert_eq!(check(head, 47000), Err(Refusal::KeyInAddress));
         assert_eq!(
-            check(
-                b"GET / HTTP/1.1\r\nHost: localhost:47000\r\n\r\n",
-                47000,
-                "k"
-            ),
+            check(b"GET / HTTP/1.1\r\nHost: localhost:47000\r\n\r\n", 47000),
             Err(Refusal::NotUpgrade)
         );
-        assert_eq!(
-            check(b"nonsense\r\n\r\n", 47000, "k"),
-            Err(Refusal::BadRequest)
-        );
+        assert_eq!(check(b"nonsense\r\n\r\n", 47000), Err(Refusal::BadRequest));
     }
 }

@@ -7,10 +7,11 @@ pub mod testing;
 pub mod ws;
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use ring::rand::{SecureRandom, SystemRandom};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
@@ -91,21 +92,65 @@ struct Calls {
     closed: bool,
 }
 
+/// A connection has this long to prove it holds the key.
+const VERIFY_TIMEOUT: Duration = Duration::from_secs(10);
+/// Connections waiting to prove it, at most (a page can open them without the key).
+const MAX_UNVERIFIED: usize = 16;
+/// A refusal counts as recent for this long.
+const REFUSED_FOR: Duration = Duration::from_secs(300);
+const NOT_VERIFIED: &str = "plugin has not proven it holds the bridge key";
+
+/// 16 random bytes as hex.
+fn random_nonce() -> String {
+    let mut bytes = [0u8; 16];
+    SystemRandom::new().fill(&mut bytes).expect("random bytes");
+    hex(&bytes)
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Compares in constant time, so the answer time does not leak how much of a guess was right.
+fn same_secret(given: &[u8], expected: &[u8]) -> bool {
+    given.len() == expected.len()
+        && std::hint::black_box(
+            given
+                .iter()
+                .zip(expected)
+                .fold(0u8, |diff, (a, b)| diff | (a ^ b)),
+        ) == 0
+}
+
+/// HMAC-SHA256 of `parts` joined by `:`, as hex. The plugin computes the same in plugin/ui.html.
+pub(crate) fn proof(key: &str, parts: &[&str]) -> String {
+    let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, key.as_bytes());
+    hex(ring::hmac::sign(&key, parts.join(":").as_bytes()).as_ref())
+}
+
 /// One plugin connection.
 pub struct Connection {
     socket: Socket,
+    port: u16,
+    /// Our half of the challenge.
+    nonce: String,
+    /// True once the other side proved it holds the key; only then does it get requests.
+    verified: AtomicBool,
     since_ms: f64,
     info: Mutex<Option<PluginInfo>>,
     calls: Mutex<Calls>,
 }
 
 impl Connection {
-    fn new(socket: Socket) -> Self {
+    fn new(socket: Socket, port: u16) -> Self {
         let since_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0.0, |d| d.as_millis() as f64);
         Connection {
             socket,
+            port,
+            nonce: random_nonce(),
+            verified: AtomicBool::new(false),
             since_ms,
             info: Mutex::new(None),
             calls: Mutex::new(Calls {
@@ -137,6 +182,9 @@ impl Connection {
         params: Value,
         timeout: Duration,
     ) -> Result<Value, String> {
+        if !self.verified.load(Ordering::SeqCst) {
+            return Err(NOT_VERIFIED.into());
+        }
         let (answer, reply) = oneshot::channel();
         let id = {
             let mut calls = lock(&self.calls);
@@ -176,6 +224,37 @@ impl Connection {
         for answer in pending.into_values() {
             let _ = answer.send(Err(DISCONNECTED.into()));
         }
+    }
+
+    /// The challenge, so the other side can prove it holds the key without sending it.
+    fn challenge(&self) {
+        self.socket
+            .send(&json!({ "type": "challenge", "nonce": self.nonce }).to_string());
+    }
+
+    /// Checks the answer to the challenge; on success tells the plugin who we are, so it
+    /// will accept requests. A wrong or missing proof closes the connection.
+    fn verify(&self, key: &str, text: &str) -> bool {
+        let Ok(Value::Object(msg)) = serde_json::from_str::<Value>(text) else {
+            return false;
+        };
+        let (Some("auth"), Some(theirs), Some(given)) = (
+            msg.get("type").and_then(Value::as_str),
+            msg.get("nonce").and_then(Value::as_str),
+            msg.get("proof").and_then(Value::as_str),
+        ) else {
+            return false;
+        };
+        let port = self.port.to_string();
+        let expected = proof(key, &["plugin", &port, &self.nonce, theirs]);
+        if !same_secret(given.as_bytes(), expected.as_bytes()) {
+            return false;
+        }
+        self.verified.store(true, Ordering::SeqCst);
+        let ours = proof(key, &["server", &port, theirs, &self.nonce]);
+        self.socket
+            .send(&json!({ "type": "ready", "proof": ours }).to_string());
+        true
     }
 
     /// A message from the plugin: the answer to a pending call. Anything else is ignored.
@@ -246,16 +325,60 @@ fn js_string(value: Value) -> String {
 
 /// What the listener tasks share with the bridge.
 struct Shared {
+    key: Option<Arc<str>>,
     connections: Mutex<Vec<Arc<Connection>>>,
-    refused: AtomicUsize,
+    /// When a client was last refused (an outdated plugin, or one with the wrong key).
+    refused: Mutex<Option<Instant>>,
+}
+
+impl Shared {
+    fn refuse(&self) {
+        *lock(&self.refused) = Some(Instant::now());
+    }
 }
 
 impl ws::Handler for Shared {
     type Conn = Arc<Connection>;
 
-    fn open(&self, socket: Socket) -> Arc<Connection> {
-        let connection = Arc::new(Connection::new(socket));
-        lock(&self.connections).push(connection.clone());
+    fn open(&self, socket: Socket, port: u16) -> Arc<Connection> {
+        let connection = Arc::new(Connection::new(socket, port));
+        let waiting = {
+            let mut connections = lock(&self.connections);
+            connections.push(connection.clone());
+            connections
+                .iter()
+                .filter(|c| !c.verified.load(Ordering::SeqCst))
+                .count()
+        };
+        if waiting > MAX_UNVERIFIED {
+            connection.socket.close();
+            return connection;
+        }
+        connection.challenge();
+        let waiting = connection.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(VERIFY_TIMEOUT).await;
+            if !waiting.verified.load(Ordering::SeqCst) {
+                waiting.socket.close();
+            }
+        });
+        connection
+    }
+
+    fn message(&self, connection: &Arc<Connection>, text: String) {
+        if connection.verified.load(Ordering::SeqCst) {
+            connection.receive(&text);
+            return;
+        }
+        let Some(key) = &self.key else {
+            connection.socket.close();
+            return;
+        };
+        if !connection.verify(key, &text) {
+            self.refuse();
+            connection.socket.close();
+            return;
+        }
         let asking = connection.clone();
         tokio::spawn(async move {
             if let Ok(answer) = asking.request("info", json!({}), INFO_TIMEOUT).await
@@ -264,11 +387,6 @@ impl ws::Handler for Shared {
                 asking.set_info(info);
             }
         });
-        connection
-    }
-
-    fn message(&self, connection: &Arc<Connection>, text: String) {
-        connection.receive(&text);
     }
 
     fn close(&self, connection: Arc<Connection>) {
@@ -278,7 +396,7 @@ impl ws::Handler for Shared {
     }
 
     fn refused(&self) {
-        self.refused.fetch_add(1, Ordering::Relaxed);
+        self.refuse();
     }
 }
 
@@ -295,11 +413,12 @@ pub struct Bridge {
 impl Bridge {
     fn with(key: Option<Arc<str>>, problem: Option<String>) -> Self {
         Bridge {
-            key,
             shared: Arc::new(Shared {
+                key: key.clone(),
                 connections: Mutex::new(Vec::new()),
-                refused: AtomicUsize::new(0),
+                refused: Mutex::new(None),
             }),
+            key,
             server: Mutex::new(None),
             port: Mutex::new(None),
             problem: Mutex::new(problem),
@@ -318,12 +437,12 @@ impl Bridge {
 
     /// Listens on the first free port of `ports`; when none is free, `problem` says so.
     pub async fn start(&self, ports: &[u16]) {
-        let Some(key) = &self.key else {
+        if self.key.is_none() {
             return;
-        };
+        }
         for &port in ports {
             // Port taken (another kit, another app): try the next.
-            if let Ok(server) = ws::listen(port, key.clone(), self.shared.clone()).await {
+            if let Ok(server) = ws::listen(port, self.shared.clone()).await {
                 *lock(&self.server) = Some(server);
                 *lock(&self.port) = Some(port);
                 *lock(&self.problem) = None;
@@ -347,14 +466,18 @@ impl Bridge {
         lock(&self.problem).clone()
     }
 
-    /// Connections refused for a missing or wrong key since start.
-    pub fn refused(&self) -> usize {
-        self.shared.refused.load(Ordering::Relaxed)
+    /// True when a client was refused in the last few minutes: an outdated plugin, or one with the wrong key.
+    pub fn refused_recently(&self) -> bool {
+        lock(&self.shared.refused).is_some_and(|at| at.elapsed() < REFUSED_FOR)
     }
 
-    /// The open connections, oldest first.
+    /// The plugin connections that proved they hold the key, oldest first.
     pub fn connections(&self) -> Vec<Arc<Connection>> {
-        lock(&self.shared.connections).clone()
+        lock(&self.shared.connections)
+            .iter()
+            .filter(|c| c.verified.load(Ordering::SeqCst))
+            .cloned()
+            .collect()
     }
 
     /// Closes every connection and stops listening, releasing the port.
@@ -494,57 +617,110 @@ mod tests {
     #[tokio::test]
     async fn refuses_web_pages_with_a_real_origin_even_with_the_key() {
         let bridge = started(&[47384]).await;
-        let path = format!("/?key={KEY}");
         assert_eq!(
-            handshake(47384, &[("Origin", "https://evil.example")], &path).await,
+            handshake(47384, &[("Origin", "https://evil.example")], "/").await,
             Some(403)
         );
         assert!(bridge.connections().is_empty());
-        assert_eq!(bridge.refused(), 0);
+        assert!(!bridge.refused_recently());
+        bridge.stop().await;
+    }
+
+    /// The same vector as tests/plugin/ui-hmac.test.mjs: kit and the plugin window must agree.
+    #[test]
+    fn makes_the_proof_the_plugin_window_makes() {
+        assert_eq!(
+            proof("k", &["plugin", "47000", "abc", "def"]),
+            "39950cba7d22c561ff4f2edb39a21a33a47e7af0b1152bfebf1f73453b2bbdd4"
+        );
+    }
+
+    #[tokio::test]
+    async fn refuses_an_outdated_plugin_that_still_sends_its_key_in_the_address() {
+        let bridge = started(&[47385]).await;
+        // A sandboxed iframe on any website sends origin "null", like the plugin does.
+        let null = [("Origin", "null")];
+        assert_eq!(handshake(47385, &null, "/").await, Some(101));
+        assert!(!bridge.refused_recently());
+        assert_eq!(
+            handshake(47385, &null, &format!("/?other=1&key={KEY}")).await,
+            Some(403)
+        );
+        assert!(bridge.refused_recently());
         bridge.stop().await;
     }
 
     #[tokio::test]
-    async fn refuses_and_counts_clients_without_the_key_such_as_a_sandboxed_page_posing_as_the_plugin()
-     {
-        let bridge = started(&[47385]).await;
-        // A sandboxed iframe on any website sends origin "null", like the plugin does.
-        let null = [("Origin", "null")];
-        assert_eq!(handshake(47385, &null, "/").await, Some(403));
-        assert_eq!(handshake(47385, &null, "/?key=guess").await, Some(403));
-        assert_eq!(
-            handshake(47385, &null, &format!("/?other=1&key={KEY}")).await,
-            Some(101)
-        );
-        assert_eq!(bridge.refused(), 2);
+    async fn a_client_that_cannot_answer_the_challenge_never_becomes_a_plugin() {
+        let bridge = started(&[47390]).await;
+        // Wrong key: the proof does not match, so kit closes the connection and notes the refusal.
+        assert!(PluginClient::connect(47390, "not-the-key").await.is_err());
+        assert!(bridge.connections().is_empty());
+        assert!(bridge.refused_recently());
+        bridge.stop().await;
+
+        // Silent: connected, but no request reaches it.
+        let bridge = started(&[47391]).await;
+        let mut silent = PluginClient::connect_unverified(47391).await.unwrap();
+        assert!(silent.next_message().await.unwrap().contains("challenge"));
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(bridge.connections().is_empty());
+        bridge.stop().await;
+    }
+
+    #[tokio::test]
+    async fn kit_does_not_answer_with_a_proof_unless_the_client_holds_the_key() {
+        let bridge = started(&[47392]).await;
+        let mut client = PluginClient::connect_unverified(47392).await.unwrap();
+        let challenge = client.next_message().await.unwrap();
+        let challenge: Value = serde_json::from_str(&challenge).unwrap();
+        let theirs = challenge["nonce"].as_str().unwrap();
+        // The plugin's proof, made with a key that is not kit's.
+        let wrong = proof("another-key", &["plugin", "47392", theirs, "abc"]);
+        client
+            .send(&json!({ "type": "auth", "nonce": "abc", "proof": wrong }).to_string())
+            .await;
+        assert_eq!(client.next_message().await, None);
+        bridge.stop().await;
+    }
+
+    #[tokio::test]
+    async fn drops_connections_beyond_the_number_that_may_wait_for_the_challenge() {
+        let bridge = started(&[47393]).await;
+        let mut held = Vec::new();
+        for _ in 0..=MAX_UNVERIFIED {
+            held.push(PluginClient::connect_unverified(47393).await.unwrap());
+        }
+        let mut over = PluginClient::connect_unverified(47393).await.unwrap();
+        assert_eq!(over.next_message().await, None);
         bridge.stop().await;
     }
 
     #[tokio::test]
     async fn refuses_another_host_name_and_a_handshake_without_its_key() {
         let bridge = started(&[47386]).await;
-        let path = format!("/?key={KEY}");
+        let path = "/";
         assert_eq!(
-            handshake(47386, &[("Host", "evil.example:47386")], &path).await,
+            handshake(47386, &[("Host", "evil.example:47386")], path).await,
             Some(403)
         );
         assert_eq!(
-            handshake(47386, &[("Host", "localhost:47999")], &path).await,
+            handshake(47386, &[("Host", "localhost:47999")], path).await,
             Some(403)
         );
         assert_eq!(
-            handshake(47386, &[("Host", "127.0.0.1:47386")], &path).await,
+            handshake(47386, &[("Host", "127.0.0.1:47386")], path).await,
             Some(101)
         );
         assert_eq!(
-            handshake(47386, &[("Host", "[::1]:47386")], &path).await,
+            handshake(47386, &[("Host", "[::1]:47386")], path).await,
             Some(101)
         );
         assert_eq!(
-            handshake(47386, &[("Sec-WebSocket-Key", "")], &path).await,
+            handshake(47386, &[("Sec-WebSocket-Key", "")], path).await,
             Some(403)
         );
-        assert_eq!(bridge.refused(), 0);
+        assert!(!bridge.refused_recently());
         bridge.stop().await;
     }
 
@@ -608,7 +784,7 @@ mod tests {
     #[test]
     fn ignores_replies_that_are_not_json_or_have_no_known_numeric_id() {
         let (socket, _outgoing) = Socket::new();
-        let connection = Connection::new(socket);
+        let connection = Connection::new(socket, 47000);
         let (answer, mut reply) = oneshot::channel();
         lock(&connection.calls).pending.insert(1, answer);
         for text in [

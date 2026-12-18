@@ -7,13 +7,87 @@
     <script>
       // Keep in sync with PORTS in src/bridge/mod.rs and the manifest.
       const PORTS = [7380, 7381, 7382, 7383, 7384, 7385, 7386, 7387, 7388, 7389]
-      // `kit plugin` writes the key from ~/.kit/bridge.key here; kit refuses connections without it.
+      // `kit plugin` writes the key from ~/.kit/bridge.key here. It never travels: kit and this window
+      // prove to each other that they hold it (HMAC-SHA256 over fresh nonces), and requests are only
+      // accepted from a kit that proved it.
       const KEY = 'KIT_BRIDGE_KEY'
       const sockets = new Map()
+      const verified = new Set()
       const status = document.getElementById('status')
 
+      // --- hmac: SHA-256 and HMAC in plain JavaScript (tests/plugin/ui-hmac.test.mjs runs this part) ---
+      const K256 = new Uint32Array(64)
+      for (let i = 0, n = 2; i < 64; n++) {
+        let prime = true
+        for (let d = 2; d * d <= n; d++) if (n % d === 0) prime = false
+        if (prime) K256[i++] = Math.floor((Math.cbrt(n) % 1) * 2 ** 32)
+      }
+      function sha256(bytes) {
+        const h = new Uint32Array(8)
+        for (let i = 0, n = 2; i < 8; n++) {
+          let prime = true
+          for (let d = 2; d * d <= n; d++) if (n % d === 0) prime = false
+          if (prime) h[i++] = Math.floor((Math.sqrt(n) % 1) * 2 ** 32)
+        }
+        const length = bytes.length
+        const padded = new Uint8Array(((length + 9 + 63) >> 6) << 6)
+        padded.set(bytes)
+        padded[length] = 0x80
+        const view = new DataView(padded.buffer)
+        view.setUint32(padded.length - 8, Math.floor((length * 8) / 2 ** 32))
+        view.setUint32(padded.length - 4, (length * 8) >>> 0)
+        const w = new Uint32Array(64)
+        const rotr = (x, n) => (x >>> n) | (x << (32 - n))
+        for (let block = 0; block < padded.length; block += 64) {
+          for (let i = 0; i < 16; i++) w[i] = view.getUint32(block + i * 4)
+          for (let i = 16; i < 64; i++) {
+            const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3)
+            const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10)
+            w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0
+          }
+          let [a, b, c, d, e, f, g, hh] = h
+          for (let i = 0; i < 64; i++) {
+            const t1 = (hh + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K256[i] + w[i]) >>> 0
+            const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0
+            hh = g
+            g = f
+            f = e
+            e = (d + t1) >>> 0
+            d = c
+            c = b
+            b = a
+            a = (t1 + t2) >>> 0
+          }
+          ;[a, b, c, d, e, f, g, hh].forEach((x, i) => (h[i] += x))
+        }
+        const out = new Uint8Array(32)
+        const outView = new DataView(out.buffer)
+        h.forEach((x, i) => outView.setUint32(i * 4, x))
+        return out
+      }
+      function hmacHex(key, text) {
+        const encoder = new TextEncoder()
+        let k = encoder.encode(key)
+        if (k.length > 64) k = sha256(k)
+        const inner = new Uint8Array(64).fill(0x36)
+        const outer = new Uint8Array(64).fill(0x5c)
+        k.forEach((b, i) => {
+          inner[i] ^= b
+          outer[i] ^= b
+        })
+        const message = encoder.encode(text)
+        const first = new Uint8Array(64 + message.length)
+        first.set(inner)
+        first.set(message, 64)
+        const second = new Uint8Array(96)
+        second.set(outer)
+        second.set(sha256(first), 64)
+        return [...sha256(second)].map((b) => b.toString(16).padStart(2, '0')).join('')
+      }
+      // --- end hmac ---
+
       function render() {
-        const ports = [...sockets.keys()]
+        const ports = [...verified]
         status.textContent = ports.length === 0 ? 'Looking for kit…' : `Connected to ${ports.length} kit session(s) (port ${ports.join(', ')})`
       }
 
@@ -21,14 +95,12 @@
         if (sockets.has(port)) return
         let ws
         try {
-          ws = new WebSocket(`ws://localhost:${port}/?key=${encodeURIComponent(KEY)}`)
+          ws = new WebSocket(`ws://localhost:${port}/`)
         } catch {
           return
         }
-        ws.onopen = () => {
-          sockets.set(port, ws)
-          render()
-        }
+        sockets.set(port, ws)
+        let expected = null
         ws.onmessage = (event) => {
           let msg
           try {
@@ -36,10 +108,29 @@
           } catch {
             return
           }
+          if (msg.type === 'challenge' && typeof msg.nonce === 'string' && expected === null) {
+            const bytes = crypto.getRandomValues(new Uint8Array(16))
+            const mine = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')
+            expected = hmacHex(KEY, `server:${port}:${mine}:${msg.nonce}`)
+            ws.send(JSON.stringify({ type: 'auth', nonce: mine, proof: hmacHex(KEY, `plugin:${port}:${msg.nonce}:${mine}`) }))
+            return
+          }
+          if (msg.type === 'ready') {
+            if (expected !== null && msg.proof === expected) {
+              verified.add(port)
+              render()
+            } else ws.close()
+            return
+          }
+          // Whatever has not proven it holds the key gets no say in the file.
+          if (!verified.has(port)) return
           parent.postMessage({ pluginMessage: { type: 'request', port, id: msg.id, method: msg.method, params: msg.params } }, '*')
         }
         ws.onclose = () => {
-          if (sockets.get(port) === ws) sockets.delete(port)
+          if (sockets.get(port) === ws) {
+            sockets.delete(port)
+            verified.delete(port)
+          }
           render()
         }
         ws.onerror = () => ws.close()
@@ -49,13 +140,13 @@
         const msg = event.data && event.data.pluginMessage
         if (!msg || msg.type !== 'response') return
         const ws = sockets.get(msg.port)
-        if (ws && ws.readyState === WebSocket.OPEN) {
+        if (ws && verified.has(msg.port) && ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify(msg.error !== undefined ? { id: msg.id, error: msg.error } : { id: msg.id, result: msg.result }))
         }
       }
 
       if (KEY === 'KIT_BRIDGE_' + 'KEY') {
-        status.textContent = 'Not installed by kit: run `npx -y @redfoxxo/kit@1 plugin` and import the manifest it prints.'
+        status.textContent = 'Not installed by kit: run `kit plugin` and import the manifest it prints.'
       } else {
         const scan = () => PORTS.forEach(connect)
         scan()

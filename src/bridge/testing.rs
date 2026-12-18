@@ -36,13 +36,46 @@ fn status(head: &[u8]) -> Option<u16> {
 }
 
 impl PluginClient {
-    /// Connects to `ws://localhost:{port}/?key={key}`.
+    /// Connects as the plugin does: the handshake, then the challenge answered with the
+    /// key (which never travels) and kit's own proof checked.
     pub async fn connect(port: u16, key: &str) -> io::Result<PluginClient> {
+        let mut client = PluginClient::connect_unverified(port).await?;
+        let challenge = client
+            .next_message()
+            .await
+            .ok_or_else(|| io::Error::other("no challenge"))?;
+        let challenge: serde_json::Value = serde_json::from_str(&challenge)?;
+        let theirs = challenge["nonce"].as_str().unwrap_or_default();
+        let ours: String = random::<16>().iter().map(|b| format!("{b:02x}")).collect();
+        let port_text = port.to_string();
+        let answer = serde_json::json!({
+            "type": "auth",
+            "nonce": ours,
+            "proof": super::proof(key, &["plugin", &port_text, theirs, &ours]),
+        });
+        client.send(&answer.to_string()).await;
+        let ready = client
+            .next_message()
+            .await
+            .ok_or_else(|| io::Error::other("refused the proof"))?;
+        let ready: serde_json::Value = serde_json::from_str(&ready)?;
+        if ready["proof"] != super::proof(key, &["server", &port_text, &ours, theirs]) {
+            return Err(io::Error::other("kit's proof does not match"));
+        }
+        Ok(client)
+    }
+
+    /// Connects to `ws://localhost:{port}/` and stops there: no answer to the challenge.
+    pub async fn connect_unverified(port: u16) -> io::Result<PluginClient> {
+        PluginClient::connect_at(port, "/").await
+    }
+
+    /// Connects to `ws://localhost:{port}{path}`.
+    pub async fn connect_at(port: u16, path: &str) -> io::Result<PluginClient> {
         let mut stream = TcpStream::connect(("localhost", port)).await?;
         let nonce = STANDARD.encode(random::<16>());
-        let key: String = url::form_urlencoded::byte_serialize(key.as_bytes()).collect();
         let request = format!(
-            "GET /?key={key} HTTP/1.1\r\nHost: localhost:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {nonce}\r\nSec-WebSocket-Version: 13\r\n\r\n"
+            "GET {path} HTTP/1.1\r\nHost: localhost:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {nonce}\r\nSec-WebSocket-Version: 13\r\n\r\n"
         );
         stream.write_all(request.as_bytes()).await?;
         let (head, buf) = read_head(&mut stream)

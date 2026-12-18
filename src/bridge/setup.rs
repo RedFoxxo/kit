@@ -201,7 +201,9 @@ mod tests {
         let ui = fs::read_to_string(target.join("ui.html")).unwrap();
         assert!(ui.contains("const KEY = 'the-key'"));
         assert!(!ui.contains(KEY_PLACEHOLDER));
-        assert!(ui.contains("?key=${encodeURIComponent(KEY)}"));
+        // The key proves itself in a challenge; it never goes into the address.
+        assert!(!ui.contains("?key="));
+        assert!(!ui.contains("npx"));
         assert!(
             fs::read_to_string(target.join("code.js"))
                 .unwrap()
