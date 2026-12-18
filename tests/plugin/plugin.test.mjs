@@ -117,10 +117,60 @@ describe('plugin: props', () => {
   })
 })
 
+describe('plugin: calls that overlap, fail or reach other pages', () => {
+  it('runs one request at a time: each call is one undo step and shows only its own nodes', async () => {
+    const figma = new FakeFigma()
+    const a = figma.create('TEXT')
+    const b = figma.create('TEXT')
+    figma.page.appendChild(a)
+    figma.page.appendChild(b)
+    await Promise.all([
+      figma.call('props', { edits: [{ id: a.id, props: { text: 'A', select: true } }] }),
+      figma.call('props', { edits: [{ id: b.id, props: { text: 'B', select: true } }] }),
+    ])
+    assert.equal(figma.undoSteps, 2)
+    assert.deepEqual(figma.zooms, [[a.id], [b.id]])
+  })
+
+  it('ends an undo step even when the code of exec_run throws after changing something', async () => {
+    const figma = new FakeFigma()
+    await assert.rejects(figma.call('exec', { code: 'figma.createFrame(); throw new Error("late")' }), /late/)
+    assert.equal(figma.undoSteps, 1)
+  })
+
+  it('changes a node on another page without failing on the selection', async () => {
+    const figma = new FakeFigma()
+    const n = figma.create('FRAME')
+    figma.otherPage.appendChild(n)
+    const r = await figma.call('props', { edits: [{ id: n.id, props: { name: 'Far', select: true } }] })
+    assert.deepEqual(r.errors, [])
+    assert.equal(r.changed.length, 1)
+    assert.equal(n.name, 'Far')
+    assert.equal(figma.otherPage.loaded, true)
+    assert.equal(figma.undoSteps, 1)
+  })
+
+  it('moves a node to its new parent before it positions it, whatever the key order', async () => {
+    const figma = new FakeFigma()
+    const target = figma.create('FRAME')
+    const n = figma.create('RECTANGLE')
+    figma.page.appendChild(target)
+    figma.page.appendChild(n)
+    const seen = []
+    Object.defineProperty(n, 'x', { set: () => seen.push(n.parent.id) })
+    await figma.call('props', { edits: [{ id: n.id, props: { x: 5, parent: target.id } }] })
+    assert.deepEqual(seen, [target.id])
+  })
+})
+
 describe('plugin: info and variables', () => {
   it('lists the selection, capped at 50, with the exact count', async () => {
     const figma = new FakeFigma()
-    figma.page.selection = Array.from({ length: 60 }, () => figma.create('FRAME'))
+    figma.page.selection = Array.from({ length: 60 }, () => {
+      const frame = figma.create('FRAME')
+      figma.page.appendChild(frame)
+      return frame
+    })
     const info = await figma.call('info')
     assert.deepEqual([info.selection, info.selected.length, info.protocol], [60, 50, 3])
   })

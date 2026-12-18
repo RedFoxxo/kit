@@ -47,6 +47,9 @@ function effects(value) {
 async function nodeById(id) {
   const n = await figma.getNodeByIdAsync(id)
   if (!n) throw new Error(`no node ${id}`)
+  // With dynamic-page access a page's content is there only after the page is loaded.
+  const page = pageOf(n)
+  if (page && page !== figma.currentPage && typeof page.loadAsync === 'function') await page.loadAsync()
   return n
 }
 
@@ -113,7 +116,10 @@ let toSelect = []
 
 /** Applies props; returns the node, which `component: true` replaces with a new component. */
 async function apply(n, props) {
-  for (const [k, v] of Object.entries(props)) {
+  // The new parent and position first, so x and y (set in any key order) are relative to the final parent.
+  const rank = (k) => (k === 'parent' ? 0 : k === 'index' ? 1 : 2)
+  const entries = Object.entries(props).sort((a, b) => rank(a[0]) - rank(b[0]))
+  for (const [k, v] of entries) {
     if (PLAIN.has(k)) n[k] = v
     else if (TEXT_PLAIN.has(k)) {
       await loadFonts(n)
@@ -206,11 +212,24 @@ const message = (error) => (error && typeof error.message === 'string' ? error.m
 function finish() {
   const selected = toSelect.filter((n) => !n.removed)
   toSelect = []
-  if (selected.length > 0) {
-    figma.currentPage.selection = selected
-    figma.viewport.scrollAndZoomIntoView(selected)
+  try {
+    // Only the current page can hold a selection; a node on another page is changed but not selected.
+    const here = selected.filter((n) => pageOf(n) === figma.currentPage)
+    if (here.length > 0) {
+      figma.currentPage.selection = here
+      figma.viewport.scrollAndZoomIntoView(here)
+    }
+  } catch {
+    // The edit is done; failing to show it must not turn the answer into an error.
   }
   figma.commitUndo()
+}
+
+/** The page a node lives on. */
+function pageOf(n) {
+  let page = n
+  while (page && page.type !== 'PAGE') page = page.parent
+  return page
 }
 
 /** Runs each item, collecting per-item errors. */
@@ -335,8 +354,13 @@ const methods = {
   },
   async exec({ code }) {
     const run = new Function('figma', `return (async () => {\n${code}\n})()`)
-    const value = await run(figma)
-    figma.commitUndo()
+    let value
+    try {
+      value = await run(figma)
+    } finally {
+      // Changes made before an error are still one undo step of their own.
+      figma.commitUndo()
+    }
     return { value: value === undefined ? null : JSON.parse(JSON.stringify(value)) }
   },
   /** A picture of the node as it is now in the editor, longest side `maxEdge`. */
@@ -349,8 +373,10 @@ const methods = {
   },
 }
 
-figma.ui.onmessage = async (msg) => {
-  if (!msg || msg.type !== 'request') return
+/** One request at a time: calls share `toSelect` and each must be one undo step. */
+let queue = Promise.resolve()
+
+async function handle(msg) {
   const { port, id, method, params } = msg
   const handler = methods[method]
   try {
@@ -361,4 +387,10 @@ figma.ui.onmessage = async (msg) => {
     toSelect = []
     figma.ui.postMessage({ type: 'response', port, id, error: message(error) })
   }
+}
+
+figma.ui.onmessage = (msg) => {
+  if (!msg || msg.type !== 'request') return undefined
+  queue = queue.then(() => handle(msg))
+  return queue
 }

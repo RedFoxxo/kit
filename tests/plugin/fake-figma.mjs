@@ -103,6 +103,8 @@ export class FakeFigma {
   ui
   undoSteps = 0
   zoomedTo = []
+  /** Every scrollAndZoomIntoView, as lists of ids. */
+  zooms = []
   variables = { collections: [], variables: [] }
   #next = 1
   page
@@ -112,7 +114,22 @@ export class FakeFigma {
   constructor() {
     this.page = new FakeNode(this, '0:1', 'PAGE')
     this.page.name = 'Page 1'
-    this.page.selection = []
+    // Like Figma: only nodes of the page itself can be selected.
+    let selection = []
+    Object.defineProperty(this.page, 'selection', {
+      get: () => selection,
+      set: (nodes) => {
+        for (const n of nodes) {
+          let up = n
+          while (up && up !== this.page) up = up.parent
+          if (!up) throw new Error('selection: node is not on the current page')
+        }
+        selection = nodes
+      },
+    })
+    /** A page that is not the current one, for nodes on other pages. */
+    this.otherPage = new FakeNode(this, '0:2', 'PAGE')
+    this.otherPage.loadAsync = async () => void (this.otherPage.loaded = true)
     const self = this
     this.ui = { postMessage: (m) => void this.posted.push(m) }
     const ui = this.ui
@@ -161,7 +178,12 @@ export class FakeFigma {
         return c
       },
       commitUndo: () => this.undoSteps++,
-      viewport: { scrollAndZoomIntoView: (ns) => (this.zoomedTo = Array.from(ns, (n) => n.id)) },
+      viewport: {
+        scrollAndZoomIntoView: (ns) => {
+          this.zoomedTo = Array.from(ns, (n) => n.id)
+          this.zooms.push(this.zoomedTo)
+        },
+      },
       variables: {
         getLocalVariableCollectionsAsync: async () => this.variables.collections,
         getLocalVariablesAsync: async () => this.variables.variables,
