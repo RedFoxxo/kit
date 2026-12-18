@@ -147,9 +147,33 @@ pub async fn plugin_for(ctx: &Ctx, file: &str) -> Result<(Arc<Connection>, Strin
     Err(failure(message, None))
 }
 
+/// `plugin_for` for a tool that changes the file: when there is no plugin to use, it first
+/// says whether the file is one the plugin cannot run in at all.
+pub async fn plugin_for_change(
+    ctx: &Ctx,
+    file: &str,
+) -> Result<(Arc<Connection>, String), ToolResult> {
+    let refused = match plugin_for(ctx, file).await {
+        Ok(target) => return Ok(target),
+        Err(refused) => refused,
+    };
+    if let Some(key) = parse_file_key(file)
+        && let Some(editor) = ctx.files.editor_type(&key).await
+        && editor != "figma"
+    {
+        return Err(failure(
+            format!(
+                "File {key} is a {editor} file. kit can read it, but its tools only change Figma design files: the kit bridge plugin does not run in {editor} files."
+            ),
+            None,
+        ));
+    }
+    Err(refused)
+}
+
 /// Runs a change in the plugin and reports it in a few lines. Clears the read cache when the file may have changed.
 pub async fn change(ctx: &Ctx, file: &str, method: &str, params: Value) -> ToolResult {
-    let (connection, key) = match plugin_for(ctx, file).await {
+    let (connection, key) = match plugin_for_change(ctx, file).await {
         Ok(target) => target,
         Err(answer) => return answer,
     };

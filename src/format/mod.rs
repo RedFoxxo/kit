@@ -11,6 +11,10 @@ pub const PAGE_CHARS: usize = 20_000;
 /// Lines from `offset` until the character budget, with a footer telling how to get
 /// the rest. A single line longer than the budget is shortened.
 pub fn paginate(lines: &[String], offset: usize, limit: usize) -> String {
+    // Some clients refuse an empty text answer.
+    if offset >= lines.len() {
+        return format!("[no more lines; {} total]", lines.len());
+    }
     let mut out: Vec<String> = Vec::new();
     let mut used = 0;
     let mut index = offset;
@@ -109,9 +113,8 @@ pub fn texts_of(file: &FigmaFile, root: usize) -> Vec<String> {
         if !is_visible(node) {
             continue;
         }
-        if node.kind == "TEXT"
-            && let Some(chars) = node.characters.as_deref().filter(|c| !c.is_empty())
-        {
+        // Text layers, and FigJam notes and shapes, which carry their text the same way.
+        if let Some(chars) = node.characters.as_deref().filter(|c| !c.is_empty()) {
             let text = clean_text(chars, 300);
             if !text.is_empty() {
                 let b = node.absolute_bounding_box.as_ref();
@@ -151,6 +154,13 @@ mod tests {
         );
         assert!(first.contains("offset=3"));
         assert_eq!(paginate(&all, 9, 30), all[9]);
+    }
+
+    #[test]
+    fn says_so_instead_of_answering_with_nothing_past_the_last_line() {
+        let all = vec!["a".to_string(), "b".to_string()];
+        assert_eq!(paginate(&all, 2, 30), "[no more lines; 2 total]");
+        assert_eq!(paginate(&all, 40, 30), "[no more lines; 2 total]");
     }
 
     #[test]

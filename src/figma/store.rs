@@ -34,6 +34,12 @@ pub struct FigmaFile {
 
 pub const DOCUMENT: usize = 0;
 
+/// Pages, sections and the rows and grid that hold slides: nodes that group screens
+/// and are not screens themselves.
+pub fn is_container(kind: &str) -> bool {
+    matches!(kind, "CANVAS" | "SECTION" | "SLIDE_GRID" | "SLIDE_ROW")
+}
+
 impl FigmaFile {
     pub fn new(key: &str, raw: FileResponse, stale: bool) -> Self {
         let mut file = FigmaFile {
@@ -100,13 +106,12 @@ impl FigmaFile {
     }
 
     /// The screen a node belongs to: its outermost ancestor (or itself) that sits
-    /// directly on a page or in a section and is not a section itself.
+    /// directly on a page or in a section (or a slide row) and is not a container itself.
     pub fn frame_of(&self, at: usize) -> Option<usize> {
         let mut current = at;
         loop {
             let parent = self.parent(current)?;
-            let kind = self.node(parent).kind.as_str();
-            if (kind == "CANVAS" || kind == "SECTION") && self.node(current).kind != "SECTION" {
+            if is_container(&self.node(parent).kind) && !is_container(&self.node(current).kind) {
                 return Some(current);
             }
             current = parent;
@@ -330,6 +335,14 @@ impl FileStore {
             .await
             .ok()?;
         meta.file.name
+    }
+
+    /// The editor the file belongs to (`figma`, `figjam`, `slides`), from the cheap `meta` call.
+    pub async fn editor_type(&self, key: &str) -> Option<String> {
+        let meta = get_json::<MetaResponse>(&*self.http, &format!("/v1/files/{key}/meta"))
+            .await
+            .ok()?;
+        meta.file.editor_type
     }
 
     /// Call after an edit made through the plugin: the next read checks the version

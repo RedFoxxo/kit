@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 use crate::figma::http::{Http, parse};
 use crate::figma::refs::{parse_file_key, parse_node_id};
 use crate::format::js;
-use crate::tools::plugin::{change, plugin_for};
+use crate::tools::plugin::{change, plugin_for_change};
 use crate::tools::respond::{ToolResult, failure, file_arg, open_file, text};
 use crate::tools::{Ctx, Tool, handler};
 
@@ -362,7 +362,7 @@ fn exec() -> Tool {
             })
         },
         handler: handler!(|ctx, args| {
-            let (connection, key) = match plugin_for(ctx, args.str("file")).await {
+            let (connection, key) = match plugin_for_change(ctx, args.str("file")).await {
                 Ok(target) => target,
                 Err(answer) => return answer,
             };

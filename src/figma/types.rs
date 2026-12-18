@@ -297,6 +297,9 @@ pub struct MetaResponse {
 pub struct MetaFile {
     #[serde(default, deserialize_with = "text")]
     pub name: Option<String>,
+    /// `figma`, `figjam`, `slides` and others.
+    #[serde(rename = "editorType", default, deserialize_with = "text")]
+    pub editor_type: Option<String>,
     #[serde(default, deserialize_with = "text")]
     pub version: Option<String>,
     #[serde(default, deserialize_with = "text")]

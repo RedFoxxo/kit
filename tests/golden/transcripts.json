@@ -1217,7 +1217,9 @@
           ],
           "isError": true
         },
-        "http": [],
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta"
+        ],
         "plugin": []
       },
       {
@@ -1235,7 +1237,9 @@
           ],
           "isError": true
         },
-        "http": [],
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta"
+        ],
         "plugin": []
       },
       {
@@ -1920,7 +1924,9 @@
           ],
           "isError": true
         },
-        "http": [],
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta"
+        ],
         "plugin": []
       },
       {
@@ -1988,6 +1994,7 @@
           "isError": true
         },
         "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta",
           "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta"
         ],
         "plugin": []
@@ -2038,7 +2045,9 @@
           ],
           "isError": true
         },
-        "http": [],
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta"
+        ],
         "plugin": []
       }
     ]
@@ -2565,6 +2574,52 @@
             }
           }
         ]
+      }
+    ]
+  },
+  {
+    "name": "figjam file: nothing is sent to the plugin",
+    "plugin": {
+      "fileKey": "OTHERKEY1234",
+      "fileName": "Other",
+      "protocol": 3
+    },
+    "routes": {
+      "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta": {
+        "file": {
+          "name": "Sample App",
+          "version": "v1",
+          "editorType": "figjam"
+        }
+      }
+    },
+    "steps": [
+      {
+        "call": "write_props",
+        "args": {
+          "file": "Uf0Jb2M1xIqob6m37jDSrH",
+          "edits": [
+            {
+              "id": "2:3",
+              "props": {
+                "text": "x"
+              }
+            }
+          ]
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "File Uf0Jb2M1xIqob6m37jDSrH is a figjam file. kit can read it, but its tools only change Figma design files: the kit bridge plugin does not run in figjam files."
+            }
+          ],
+          "isError": true
+        },
+        "http": [
+          "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta"
+        ],
+        "plugin": []
       }
     ]
   }

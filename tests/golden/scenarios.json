@@ -233,5 +233,13 @@
       { "call": "write_create", "args": { "file": "Uf0Jb2M1xIqob6m37jDSrH", "parent": "Home", "nodes": [{ "type": "FRAME" }] } },
       { "call": "delete_nodes", "args": { "file": "Uf0Jb2M1xIqob6m37jDSrH", "ids": ["https://www.figma.com/design/Uf0Jb2M1xIqob6m37jDSrH/X?node-id=2-3"] } }
     ]
+  },
+  {
+    "name": "figjam file: nothing is sent to the plugin",
+    "plugin": { "fileKey": "OTHERKEY1234", "fileName": "Other", "protocol": 3 },
+    "routes": { "/v1/files/Uf0Jb2M1xIqob6m37jDSrH/meta": { "file": { "name": "Sample App", "version": "v1", "editorType": "figjam" } } },
+    "steps": [
+      { "call": "write_props", "args": { "file": "Uf0Jb2M1xIqob6m37jDSrH", "edits": [{ "id": "2:3", "props": { "text": "x" } }] } }
+    ]
   }
 ]

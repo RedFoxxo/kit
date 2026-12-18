@@ -10,7 +10,7 @@ use serde_json::json;
 
 use crate::figma::http::{MAX_DOWNLOAD, get_json};
 use crate::figma::refs::parse_node_id;
-use crate::figma::store::{FigmaFile, private_dir, safe_name};
+use crate::figma::store::{FigmaFile, is_container, private_dir, safe_name};
 use crate::figma::types::{Comment, CommentResponse, Node};
 use crate::format::{clean_text, is_visible, js, paint, size, texts_of};
 use crate::tools::plugin::{outdated, plugin_for, refused_note};
@@ -48,7 +48,8 @@ fn indent(depth: usize) -> String {
 // ---- read_outline ----
 
 /// Node types listed as screens; anything else beside them is an annotation.
-const LISTED: [&str; 7] = [
+/// Slides and FigJam boards have their own: slides, and the notes that carry a board's text.
+const LISTED: [&str; 14] = [
     "CANVAS",
     "SECTION",
     "FRAME",
@@ -56,6 +57,13 @@ const LISTED: [&str; 7] = [
     "COMPONENT_SET",
     "INSTANCE",
     "GROUP",
+    "SLIDE_GRID",
+    "SLIDE_ROW",
+    "SLIDE",
+    "STICKY",
+    "SHAPE_WITH_TEXT",
+    "CODE_BLOCK",
+    "TABLE",
 ];
 
 fn outline() -> Tool {
@@ -118,7 +126,7 @@ fn outline() -> Tool {
 fn outline_walk(f: &FigmaFile, at: usize, depth: usize, out: &mut Vec<String>) {
     let node = f.node(at);
     let hidden = if is_visible(node) { "" } else { " hidden" };
-    let container = node.kind == "CANVAS" || node.kind == "SECTION";
+    let container = is_container(&node.kind);
     let dims = if container {
         String::new()
     } else {
@@ -289,20 +297,32 @@ fn search() -> Tool {
     }
 }
 
+/// A node counts as shown when it and everything above it is visible.
+fn is_shown(f: &FigmaFile, at: usize) -> bool {
+    let mut current = Some(at);
+    while let Some(node) = current {
+        if !is_visible(f.node(node)) {
+            return false;
+        }
+        current = f.parent(node);
+    }
+    true
+}
+
 fn search_lines(f: &FigmaFile, query: &str, limit: usize) -> Vec<String> {
     let needle = js::fold(js::trim(query));
     let mut by_screen: Vec<(String, Vec<String>)> = Vec::new();
     let (mut matches, mut more) = (0, 0);
     for at in f.all() {
         let node = f.node(at);
-        if !is_visible(node) || node.kind == "DOCUMENT" {
+        if node.kind == "DOCUMENT" || !is_shown(f, at) {
             continue;
         }
-        let in_text = node.kind == "TEXT"
-            && node
-                .characters
-                .as_deref()
-                .is_some_and(|c| js::fold(c).contains(&needle));
+        // Any node with `characters`: text layers, FigJam notes and shapes with text.
+        let in_text = node
+            .characters
+            .as_deref()
+            .is_some_and(|c| js::fold(c).contains(&needle));
         let in_name = !in_text && js::fold(&node.name).contains(&needle);
         if !in_text && !in_name {
             continue;
@@ -318,7 +338,8 @@ fn search_lines(f: &FigmaFile, query: &str, limit: usize) -> Vec<String> {
             .unwrap_or_else(|| "(page level)".into());
         let hit = if in_text {
             format!(
-                "TEXT {} \"{}\"",
+                "{} {} \"{}\"",
+                node.kind,
                 node.id,
                 clean_text(node.characters.as_deref().unwrap_or(""), 120)
             )
@@ -1197,7 +1218,51 @@ fn bridge() -> Tool {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::Value;
+
     use super::*;
+
+    /// A file from the nested nodes of one page.
+    fn file_of(children: Value) -> FigmaFile {
+        let raw = json!({
+            "name": "Board", "version": "1",
+            "document": { "id": "0:0", "type": "DOCUMENT", "children": [
+                { "id": "0:1", "name": "Page", "type": "CANVAS", "children": children }
+            ] }
+        });
+        FigmaFile::new("KEY", serde_json::from_value(raw).unwrap(), false)
+    }
+
+    #[test]
+    fn reads_slides_and_figjam_notes_like_screens_and_text() {
+        let f = file_of(json!([
+            { "id": "1:1", "name": "", "type": "SLIDE_GRID", "children": [
+                { "id": "1:2", "name": "", "type": "SLIDE_ROW", "children": [
+                    { "id": "1:3", "name": "Intro", "type": "SLIDE", "children": [
+                        { "id": "1:4", "name": "Title", "type": "TEXT", "characters": "Welcome" }
+                    ] }
+                ] }
+            ] },
+            { "id": "2:1", "name": "Idea", "type": "STICKY", "characters": "Ship it" },
+            { "id": "2:2", "name": "Hidden", "type": "FRAME", "visible": false, "children": [
+                { "id": "2:3", "name": "inner", "type": "STICKY", "characters": "Ship it too" }
+            ] }
+        ]));
+        let mut outline = Vec::new();
+        outline_walk(&f, f.find("0:1").unwrap(), 0, &mut outline);
+        let outline = outline.join("\n");
+        assert!(outline.contains("SLIDE 1:3 \"Intro\""), "{outline}");
+        assert!(outline.contains("STICKY 2:1"), "{outline}");
+        assert!(!outline.contains("loose"), "{outline}");
+        // The slide, not the grid or the row, is the screen.
+        let slide = f.frame_of(f.find("1:4").unwrap()).unwrap();
+        assert_eq!(f.node(slide).id, "1:3");
+        assert_eq!(texts_of(&f, f.find("2:1").unwrap()), ["Ship it"]);
+        // A note inside a hidden frame is hidden too.
+        let found = search_lines(&f, "ship", 10).join("\n");
+        assert!(found.contains("STICKY 2:1"), "{found}");
+        assert!(!found.contains("2:3"), "{found}");
+    }
 
     #[test]
     fn prints_text_shared_by_most_screens_once() {
