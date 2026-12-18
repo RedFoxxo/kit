@@ -580,7 +580,7 @@ dependencies = [
 
 [[package]]
 name = "kit-mcp"
-version = "2.1.1"
+version = "2.2.0"
 dependencies = [
  "aws-lc-rs",
  "base64",

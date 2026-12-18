@@ -5,7 +5,7 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 server handshake. The kit bridge plugin has its own `PROTOCOL` number
 (`src/bridge/mod.rs`, `plugin/code.js`).
 
-## Unreleased
+## 2.2.0 — 2026-12-18
 
 - **TLS prefers post-quantum key exchange (X25519MLKEM768)** with aws-lc-rs
   instead of ring; kit's own SHA-256, SHA-1, HMAC and random keys use it too,

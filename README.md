@@ -85,12 +85,12 @@ the plugin.
 
 | Variable | Effect |
 |---|---|
-| `KIT_VERSION` | Install a given release, e.g. `KIT_VERSION=2.1.1` |
+| `KIT_VERSION` | Install a given release, e.g. `KIT_VERSION=2.2.0` |
 | `KIT_INSTALL_DIR` | Install into another folder |
 | `KIT_NO_MODIFY_PATH=1` | Leave your `PATH` alone |
 
-For example `curl -fsSL …/install.sh | KIT_VERSION=2.1.1 sh`, or in
-PowerShell `$env:KIT_VERSION = '2.1.1'` before `irm … | iex`.
+For example `curl -fsSL …/install.sh | KIT_VERSION=2.2.0 sh`, or in
+PowerShell `$env:KIT_VERSION = '2.2.0'` before `irm … | iex`.
 
 ### Claude Desktop
 
@@ -131,7 +131,7 @@ workflow built them.
 
 - 🦀 With Rust: `cargo install kit-mcp --locked` (the crate is `kit-mcp`; the
   program is `kit`), or
-  `cargo install --git https://github.com/RedFoxxo/kit --tag v2.1.1 --locked`.
+  `cargo install --git https://github.com/RedFoxxo/kit --tag v2.2.0 --locked`.
 - 🐳 Docker: `docker build -t kit .` in a clone, then
   `docker run -i --rm -e FIGMA_TOKEN kit`. Reading works; the bridge for edits
   needs kit on the machine running Figma.
