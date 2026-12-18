@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use indexmap::IndexMap;
 
@@ -10,6 +10,21 @@ use crate::figma::Clock;
 use crate::figma::http::{Fail, Http, Res, fail, get_json};
 use crate::figma::types::{ComponentMeta, FileResponse, MetaResponse, Node, StyleMeta};
 use crate::format::js;
+
+/// Where a snapshot came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    /// Downloaded through Figma's REST API.
+    Rest,
+    /// Read from the plugin running in the open file.
+    Live,
+}
+
+/// A node's text and name with case and accents folded, for search.
+pub struct Folded {
+    pub text: Option<String>,
+    pub name: String,
+}
 
 /// A file snapshot with a parent index, so any node's page, section and screen are
 /// found without a request. Nodes live in one list, in the order the TypeScript
@@ -23,6 +38,7 @@ pub struct FigmaFile {
     pub stale: bool,
     /// Why this is not the newest version, when Figma could not be asked for it.
     pub notice: Option<String>,
+    pub source: Source,
     pub styles: IndexMap<String, StyleMeta>,
     pub components: IndexMap<String, ComponentMeta>,
     pub component_sets: IndexMap<String, ComponentMeta>,
@@ -30,6 +46,8 @@ pub struct FigmaFile {
     kids: Vec<Vec<usize>>,
     parents: Vec<Option<usize>>,
     index: HashMap<String, usize>,
+    /// Folded text and names, made by the first search and kept as long as the snapshot.
+    folded: OnceLock<Vec<Folded>>,
 }
 
 pub const DOCUMENT: usize = 0;
@@ -49,6 +67,7 @@ impl FigmaFile {
             last_modified: raw.last_modified,
             stale,
             notice: None,
+            source: Source::Rest,
             styles: raw.styles.unwrap_or_default(),
             components: raw.components.unwrap_or_default(),
             component_sets: raw.component_sets.unwrap_or_default(),
@@ -56,6 +75,7 @@ impl FigmaFile {
             kids: Vec::new(),
             parents: Vec::new(),
             index: HashMap::new(),
+            folded: OnceLock::new(),
         };
         // (node, parent slot, position among the parent's children)
         let mut stack: Vec<(Node, Option<usize>, usize)> = vec![(raw.document, None, 0)];
@@ -77,6 +97,20 @@ impl FigmaFile {
             );
         }
         file
+    }
+
+    /// Every node's folded text and name, in `all()` order. Folding (NFD, accents dropped)
+    /// is slow on a big file, so it happens once per snapshot.
+    pub fn folded(&self) -> &[Folded] {
+        self.folded.get_or_init(|| {
+            self.nodes
+                .iter()
+                .map(|node| Folded {
+                    text: node.characters.as_deref().map(js::fold),
+                    name: js::fold(&node.name),
+                })
+                .collect()
+        })
     }
 
     /// The node with this id.
@@ -630,6 +664,22 @@ mod tests {
         s.http.set(file_path(), Err("denied".into()));
         let failed = s.store().get(KEY).await.err().unwrap();
         assert_eq!((failed.status, failed.message.as_str()), (500, "denied"));
+    }
+
+    #[tokio::test]
+    async fn folds_text_for_search_once_per_snapshot() {
+        let s = Setup::new("folded");
+        let f = s.store().get(KEY).await.unwrap();
+        let first = f.folded();
+        assert!(std::ptr::eq(first, f.folded()), "folded again");
+        assert_eq!(first.len(), f.all().count());
+        let at = f.find("2:8").unwrap();
+        assert_eq!(first[at].name, js::fold(&f.node(at).name));
+        assert!(
+            first
+                .iter()
+                .any(|n| n.text.as_deref().is_some_and(|t| t == t.to_lowercase()))
+        );
     }
 
     #[tokio::test]

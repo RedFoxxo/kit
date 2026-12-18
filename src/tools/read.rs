@@ -313,17 +313,18 @@ fn search_lines(f: &FigmaFile, query: &str, limit: usize) -> Vec<String> {
     let needle = js::fold(js::trim(query));
     let mut by_screen: Vec<(String, Vec<String>)> = Vec::new();
     let (mut matches, mut more) = (0, 0);
+    let folded = f.folded();
     for at in f.all() {
         let node = f.node(at);
         if node.kind == "DOCUMENT" || !is_shown(f, at) {
             continue;
         }
         // Any node with `characters`: text layers, FigJam notes and shapes with text.
-        let in_text = node
-            .characters
+        let in_text = folded[at]
+            .text
             .as_deref()
-            .is_some_and(|c| js::fold(c).contains(&needle));
-        let in_name = !in_text && js::fold(&node.name).contains(&needle);
+            .is_some_and(|c| c.contains(&needle));
+        let in_name = !in_text && folded[at].name.contains(&needle);
         if !in_text && !in_name {
             continue;
         }
