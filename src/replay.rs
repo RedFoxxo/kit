@@ -264,7 +264,8 @@ async fn replay(index: usize, scenario: &Value) -> Vec<String> {
                 let message: Value = serde_json::from_str(&message).unwrap();
                 let (method, params) =
                     (message["method"].as_str().unwrap_or(""), &message["params"]);
-                if method != "info" {
+                // The recording predates live reads: the scripted plugin refuses `read`, so kit reads over REST as recorded.
+                if method != "info" && method != "read" {
                     seen.lock()
                         .unwrap()
                         .push(json!({ "method": method, "params": params }));
@@ -300,6 +301,7 @@ async fn replay(index: usize, scenario: &Value) -> Vec<String> {
         http: http.clone(),
         bridge: bridge.clone(),
         oauth: None,
+        live_timeout: crate::tools::live::LIVE_TIMEOUT,
     };
     let tools = tools::tools(false);
     let ms = Regex::new(r" · \d+ ms").unwrap();

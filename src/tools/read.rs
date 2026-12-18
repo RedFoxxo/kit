@@ -13,6 +13,7 @@ use crate::figma::refs::{parse_file_key, parse_node_id};
 use crate::figma::store::{FigmaFile, is_container, private_dir, safe_name};
 use crate::figma::types::{Comment, CommentResponse, Node};
 use crate::format::{clean_text, encode_component, is_visible, js, paint, size, texts_of};
+use crate::tools::live;
 use crate::tools::plugin::{outdated, plugin_for, refused_note};
 use crate::tools::respond::{
     Content, ToolResult, failure, file_arg, file_header, lines, offset_arg, open_file, resolve_ids,
@@ -82,20 +83,28 @@ fn outline() -> Tool {
             })
         },
         handler: handler!(|ctx, args| {
-            let f = try_answer!(open_file(ctx, args.str("file")).await);
+            let file = args.str("file");
             let page = args.opt_str("page");
-            let wanted = page.map(|p| js::fold(js::trim(p)));
-            let pages: Vec<usize> = f
-                .pages()
-                .iter()
-                .copied()
-                .filter(|&p| match (&wanted, page) {
-                    (Some(w), Some(raw)) => {
-                        f.node(p).id == js::trim(raw) || js::fold(js::trim(&f.node(p).name)) == *w
+            let f = match page {
+                None => try_answer!(live::open(ctx, file, json!({ "detail": "outline" })).await),
+                // Live, the page names come first so that only the pages asked for are loaded in Figma.
+                Some(_) => match live::read(ctx, file, json!({ "detail": "pages" })).await {
+                    Some(index) => {
+                        let ids: Vec<String> = pick_pages(&index, page)
+                            .iter()
+                            .map(|&p| index.node(p).id.clone())
+                            .collect();
+                        if ids.is_empty() {
+                            index
+                        } else {
+                            let params = json!({ "detail": "outline", "ids": ids });
+                            try_answer!(live::open(ctx, file, params).await)
+                        }
                     }
-                    _ => true,
-                })
-                .collect();
+                    None => try_answer!(open_file(ctx, file).await),
+                },
+            };
+            let pages = pick_pages(&f, page);
             if pages.is_empty() {
                 let all: Vec<String> = f
                     .pages()
@@ -121,6 +130,39 @@ fn outline() -> Tool {
             lines(&out, args.offset())
         }),
     }
+}
+
+/// The plugin's `read` parameters for these nodes (ids it can use; none means only the file's pages are asked for).
+fn node_params(detail: &str, inputs: &[String], depth: Option<usize>) -> serde_json::Value {
+    let mut ids: Vec<String> = Vec::new();
+    for id in inputs.iter().filter_map(|i| parse_node_id(i)) {
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    if ids.is_empty() {
+        return json!({ "detail": "pages" });
+    }
+    let mut params = json!({ "detail": detail, "ids": ids });
+    if let Some(depth) = depth {
+        params["depth"] = json!(depth);
+    }
+    params
+}
+
+/// The pages a `page` argument (name or id) names; all of them without it.
+fn pick_pages(f: &FigmaFile, page: Option<&str>) -> Vec<usize> {
+    let wanted = page.map(|p| js::fold(js::trim(p)));
+    f.pages()
+        .iter()
+        .copied()
+        .filter(|&p| match (&wanted, page) {
+            (Some(w), Some(raw)) => {
+                f.node(p).id == js::trim(raw) || js::fold(js::trim(&f.node(p).name)) == *w
+            }
+            _ => true,
+        })
+        .collect()
 }
 
 fn outline_walk(f: &FigmaFile, at: usize, depth: usize, out: &mut Vec<String>) {
@@ -245,8 +287,11 @@ fn frame_text() -> Tool {
             })
         },
         handler: handler!(|ctx, args| {
-            let f = try_answer!(open_file(ctx, args.str("file")).await);
-            let (ids, problems) = resolve_ids(&f, &args.strings("ids").unwrap_or_default());
+            let inputs = args.strings("ids").unwrap_or_default();
+            let f = try_answer!(
+                live::open(ctx, args.str("file"), node_params("text", &inputs, None)).await
+            );
+            let (ids, problems) = resolve_ids(&f, &inputs);
             let screens: Vec<ScreenText> = ids
                 .iter()
                 .map(|id| {
@@ -288,7 +333,8 @@ fn search() -> Tool {
             })
         },
         handler: handler!(|ctx, args| {
-            let f = try_answer!(open_file(ctx, args.str("file")).await);
+            let f =
+                try_answer!(live::open(ctx, args.str("file"), json!({ "detail": "text" })).await);
             let limit = args.opt_num("limit").unwrap_or(50.0) as usize;
             let mut out = vec![file_header(&f)];
             out.extend(search_lines(&f, args.str("query"), limit));
@@ -695,17 +741,20 @@ fn structure() -> Tool {
             })
         },
         handler: handler!(|ctx, args| {
-            let f = try_answer!(open_file(ctx, args.str("file")).await);
-            let (ids, problems) = resolve_ids(&f, &[args.str("id").to_string()]);
+            let limits = (
+                args.opt_num("depth").unwrap_or(4.0) as usize,
+                args.opt_num("maxNodes").unwrap_or(150.0) as usize,
+            );
+            let input = args.str("id").to_string();
+            // One level more than shown: the layers at the limit say how many children they have.
+            let params = node_params("full", std::slice::from_ref(&input), Some(limits.0 + 1));
+            let f = try_answer!(live::open(ctx, args.str("file"), params).await);
+            let (ids, problems) = resolve_ids(&f, &[input]);
             let Some(root) = ids.first().and_then(|id| f.find(id)) else {
                 let mut out = vec![file_header(&f)];
                 out.extend(problems.iter().map(|p| format!("! {p}")));
                 return lines(&out, 0);
             };
-            let limits = (
-                args.opt_num("depth").unwrap_or(4.0) as usize,
-                args.opt_num("maxNodes").unwrap_or(150.0) as usize,
-            );
             let location = f.location(root);
             let mut out = vec![
                 file_header(&f),

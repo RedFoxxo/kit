@@ -3,6 +3,7 @@
 //! sign-in); clients build approval rules on it.
 
 pub mod auth;
+pub mod live;
 pub mod plugin;
 pub mod read;
 pub mod respond;
@@ -24,6 +25,8 @@ pub struct Ctx {
     pub bridge: Arc<Bridge>,
     /// Set when kit signs in with an OAuth app instead of FIGMA_TOKEN.
     pub oauth: Option<Arc<OAuth>>,
+    /// How long a live read waits for the plugin before falling back to REST.
+    pub live_timeout: std::time::Duration,
 }
 
 pub type Handler = for<'a> fn(&'a Ctx, Args) -> BoxFuture<'a, ToolResult>;

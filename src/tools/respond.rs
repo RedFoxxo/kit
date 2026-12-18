@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::figma::http::Fail;
 use crate::figma::refs::{parse_file_key, parse_node_id};
-use crate::figma::store::FigmaFile;
+use crate::figma::store::{FigmaFile, Source};
 use crate::format::{PAGE_CHARS, js, paginate};
 use crate::tools::Ctx;
 
@@ -111,11 +111,14 @@ pub fn resolve_ids(file: &FigmaFile, inputs: &[String]) -> (Vec<String>, Vec<Str
 
 /// Header every file-level answer starts with, so the reader knows which snapshot it saw.
 pub fn file_header(file: &FigmaFile) -> String {
-    let head = format!(
-        "{} · key {} · version {} · modified {}",
-        file.name, file.key, file.version, file.last_modified
-    );
-    let mut head = head;
+    // Read live from the plugin, there is no saved version to name: "live" says it is the open file as it is now.
+    let mut head = match file.source {
+        Source::Live => format!("{} · key {} · live", file.name, file.key),
+        Source::Rest => format!(
+            "{} · key {} · version {} · modified {}",
+            file.name, file.key, file.version, file.last_modified
+        ),
+    };
     if file.stale {
         head.push_str(
             "\n! Figma's API does not show your latest plugin edits yet; read again in a few seconds for them.",

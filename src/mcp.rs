@@ -271,6 +271,7 @@ mod tests {
             http,
             bridge: Arc::new(Bridge::off("off in tests".into())),
             oauth: None,
+            live_timeout: crate::tools::live::LIVE_TIMEOUT,
         });
         let tools = Arc::new(tools::tools(false));
         let (output, mut written) = tokio::io::duplex(1 << 20);
@@ -367,6 +368,7 @@ mod tests {
             http,
             bridge: Arc::new(Bridge::off("off in tests".into())),
             oauth: None,
+            live_timeout: crate::tools::live::LIVE_TIMEOUT,
         });
         let tools = Arc::new(tools::tools(false));
         let key = "Uf0Jb2M1xIqob6m37jDSrH";

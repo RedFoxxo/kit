@@ -130,6 +130,7 @@ async fn serve() {
         http,
         bridge: Arc::new(bridge),
         oauth: oauth.clone(),
+        live_timeout: tools::live::LIVE_TIMEOUT,
     });
     let tools = Arc::new(tools::tools(oauth.is_some()));
     eprintln!("kit: ready on stdio");

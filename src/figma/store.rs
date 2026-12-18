@@ -239,6 +239,24 @@ async fn read_file(
     receive.await.ok()
 }
 
+/// Builds a file from the plugin's `read` answer (REST file JSON) on a thread with room for deep nesting.
+pub async fn read_live(key: String, answer: serde_json::Value) -> Option<Res<FigmaFile>> {
+    let (send, receive) = tokio::sync::oneshot::channel();
+    std::thread::Builder::new()
+        .name("kit-parse".into())
+        .stack_size(PARSE_STACK)
+        .spawn(move || {
+            let read = || -> Res<FigmaFile> {
+                let raw: FileResponse =
+                    serde_json::from_value(answer).map_err(|e| fail(0, e.to_string()))?;
+                Ok(FigmaFile::new(&key, raw, false))
+            };
+            let _ = send.send(read());
+        })
+        .ok()?;
+    receive.await.ok()
+}
+
 /// Loads files once per version. The cheap `meta` call tells the version; the full
 /// file is fetched only when it changed and is kept on disk, so a new session or
 /// another tool call does not download it again.
